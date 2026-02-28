@@ -1,0 +1,36 @@
+[project]
+name = "aynilo"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pydantic>=2", "anyio>=4", "blake3>=1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["contracts", "runtime"]
+
+[dependency-groups]
+dev = ["ruff", "mypy", "pytest", "pre-commit", "pytest-anyio", "anyio[trio]", "hatchling"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[tool.pytest.ini_options]
+addopts = "-q -ra --strict-config --strict-markers"
+testpaths = ["tests"]
+markers = [
+    "live: marks tests as requiring live infra (deselect with '-m not live')",
+    "modal: marks tests requiring Modal credentials",
+    "docker: marks tests requiring docker/podman",
+]

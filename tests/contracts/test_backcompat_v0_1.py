@@ -1,0 +1,35 @@
+"""Backward-compat tests: v0.1 fixtures decode and re-encode stably."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from contracts.judge import JudgeSpec
+from contracts.result import ResultSpec
+from contracts.run import RunSpec
+from contracts.task import TaskSpec
+from contracts.trace import TraceSpec
+
+EXAMPLES_DIR = Path(__file__).parent.parent.parent / "examples"
+
+_SPECS = [
+    ("task", TaskSpec),
+    ("run", RunSpec),
+    ("judge", JudgeSpec),
+    ("trace", TraceSpec),
+    ("result", ResultSpec),
+]
+
+
+@pytest.mark.parametrize("name,cls", _SPECS, ids=[n for n, _ in _SPECS])
+def test_example_roundtrip(name: str, cls: type) -> None:
+    """Load example fixture, parse, re-serialize, assert identical bytes."""
+    path = EXAMPLES_DIR / f"{name}.json"
+    assert path.exists(), f"Missing example: {path} — run `make gen`"
+    raw = path.read_text()
+    parsed = cls.model_validate_json(raw)  # type: ignore[attr-defined]
+    re_encoded = json.dumps(parsed.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"  # type: ignore[attr-defined]
+    assert re_encoded == raw, f"Roundtrip failed for {name}"

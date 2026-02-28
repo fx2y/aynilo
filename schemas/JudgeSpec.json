@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "JudgeMode": {
+      "enum": [
+        "deterministic",
+        "llm"
+      ],
+      "title": "JudgeMode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "consistency_samples": {
+      "default": 1,
+      "title": "Consistency Samples",
+      "type": "integer"
+    },
+    "judge_id": {
+      "default": "",
+      "title": "Judge Id",
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "#/$defs/JudgeMode",
+      "default": "deterministic"
+    },
+    "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+    },
+    "prompt_ref": {
+      "default": "",
+      "title": "Prompt Ref",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "title": "JudgeSpec",
+  "type": "object"
+}

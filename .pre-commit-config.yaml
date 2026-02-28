@@ -1,0 +1,18 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.10.4
+    hooks:
+      - id: uv-lock
+  - repo: local
+    hooks:
+      - id: gen-schema
+        name: gen-schema
+        entry: uv run python scripts/gen_schema.py
+        language: system
+        pass_filenames: false

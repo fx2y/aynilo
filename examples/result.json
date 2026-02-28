@@ -1,0 +1,11 @@
+{
+  "artifact_refs": [],
+  "error": "",
+  "exit_code": 0,
+  "metrics": {},
+  "run_id": "7403a3be2f8be28423646f7ef1174b112b893b19e8a6cd3ae503ff963e73f90f",
+  "schema_version": "0.1",
+  "status": "success",
+  "task_id": "cada754845ac5a32c77a3718730d723e6aa7bb5f25e0639429ceb185fe26012c",
+  "trace_id": "60125ae81203241e6e8b24a61e4e248827fcb592fa59f854193b6ddb0edbe3aa"
+}

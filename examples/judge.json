@@ -1,0 +1,8 @@
+{
+  "consistency_samples": 1,
+  "judge_id": "3d6d674f3b678b2c39d2292b9bec6a82bec40395bfa0f5dfbe184487b5790556",
+  "mode": "deterministic",
+  "model": "",
+  "prompt_ref": "",
+  "schema_version": "0.1"
+}

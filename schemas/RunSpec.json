@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "BudgetSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "max_cost_usd": {
+          "default": 0.0,
+          "title": "Max Cost Usd",
+          "type": "number"
+        },
+        "max_steps": {
+          "default": 0,
+          "title": "Max Steps",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "default": 0,
+          "title": "Max Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "BudgetSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "budget": {
+      "$ref": "#/$defs/BudgetSpec"
+    },
+    "exclude_tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Exclude Tags",
+      "type": "array"
+    },
+    "include_tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Include Tags",
+      "type": "array"
+    },
+    "provider": {
+      "default": "local",
+      "title": "Provider",
+      "type": "string"
+    },
+    "run_id": {
+      "default": "",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "default": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "task_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Task Ids",
+      "type": "array"
+    },
+    "trace_mode": {
+      "default": "full",
+      "title": "Trace Mode",
+      "type": "string"
+    }
+  },
+  "title": "RunSpec",
+  "type": "object"
+}

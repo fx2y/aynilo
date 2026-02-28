@@ -1,0 +1,31 @@
+{
+  "cmd": [
+    "echo",
+    "hello"
+  ],
+  "env": {
+    "GREETING": "hello"
+  },
+  "image": "ghcr.io/aynilo/base@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": [
+    {
+      "name": "data.tar.zst",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "size_bytes": 1024
+    }
+  ],
+  "mounts": [],
+  "name": "echo-hello",
+  "outputs": [
+    "out.json"
+  ],
+  "resources": {
+    "cpu": 0.5,
+    "gpu": 0,
+    "memory_mb": 256
+  },
+  "schema_version": "0.1",
+  "task_id": "cada754845ac5a32c77a3718730d723e6aa7bb5f25e0639429ceb185fe26012c",
+  "timeout_s": 30,
+  "version": "0.1.0"
+}
