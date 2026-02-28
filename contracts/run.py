@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import Field, model_validator
 
 from contracts.base import Versioned
-from contracts.ids import cid_body
+from contracts.ids import ensure_cid
 from contracts.shared import BudgetSpec
 
 
@@ -21,9 +21,6 @@ class RunSpec(Versioned):
 
     @model_validator(mode="after")
     def _compute_cid(self) -> RunSpec:
-        if self.run_id:
-            return self
         data = self.model_dump(mode="json")
-        new_id = cid_body(data, "run_id", "schema_version")
-        object.__setattr__(self, "run_id", new_id)
+        object.__setattr__(self, "run_id", ensure_cid(data, "run_id", "schema_version"))
         return self

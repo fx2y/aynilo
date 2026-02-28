@@ -18,6 +18,7 @@ class TraceBuilder:
         self._run_id = run_id
         self._meta = TraceMeta(provider=provider, sandbox_id=sandbox_id, run_id=run_id)
         self._steps: list[Step] = []
+        self._artifacts: list[str] = []
         self._cost: dict[str, float] = {}
 
     def append_step(
@@ -54,10 +55,14 @@ class TraceBuilder:
     def set_cost(self, **kwargs: float) -> None:
         self._cost.update(kwargs)
 
+    def set_artifacts(self, artifacts: list[str]) -> None:
+        self._artifacts = list(artifacts)
+
     def build(self) -> TraceSpec:
         return TraceSpec(
             run_id=self._run_id,
             meta=self._meta,
             steps=list(self._steps),
+            artifacts=list(self._artifacts),
             cost=dict(self._cost),
         )

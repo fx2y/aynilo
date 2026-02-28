@@ -32,8 +32,17 @@ def cid_body(data: dict[str, Any], *id_keys: str) -> str:
     return blake3(canonical_json(body)).hexdigest()
 
 
+def ensure_cid(data: dict[str, Any], id_key: str, *exclude: str) -> str:
+    """Return computed CID, validating any caller-supplied value first."""
+    expected = cid_body(data, id_key, *exclude)
+    actual = data.get(id_key)
+    if actual in ("", None):
+        return expected
+    if actual != expected:
+        raise ValueError(f"id mismatch: got {actual!r}, expected {expected!r}")
+    return str(actual)
+
+
 def validate_cid(data: dict[str, Any], id_key: str, *exclude: str) -> None:
     """Raise ValueError if caller-supplied id_key doesn't match computed hash."""
-    expected = cid_body(data, id_key, *exclude)
-    if data.get(id_key) != expected:
-        raise ValueError(f"id mismatch: got {data.get(id_key)!r}, expected {expected!r}")
+    ensure_cid(data, id_key, *exclude)

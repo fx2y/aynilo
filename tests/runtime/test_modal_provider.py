@@ -6,6 +6,8 @@ Pure unit tests validate the adapter shape without hitting Modal API.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 
@@ -23,7 +25,7 @@ class TestModalProviderShape:
         class _StubSbx:
             pass  # no object_id
 
-        sbx = ModalSandbox(_StubSbx())  # type: ignore[arg-type]
+        sbx = ModalSandbox(_StubSbx())
         assert sbx.object_id is None
 
 
@@ -51,11 +53,11 @@ class TestModalEnvInjection:
                 @staticmethod
                 async def aio(*args: object, **kwargs: object) -> _FakeProc:
                     captured.append((args, kwargs))
-                    return _FakeProc()  # type: ignore[return-value]
+                    return _FakeProc()
 
-            exec = _exec()  # type: ignore[assignment]
+            exec = _exec()
 
-        sbx = ModalSandbox(_FakeSbx())  # type: ignore[arg-type]
+        sbx = ModalSandbox(_FakeSbx())
         env = {"RUN_ID": "r1", "SEED": "0"}
         proc = await sbx.exec(["echo", "hello"], timeout_s=10, env=env)
 
@@ -89,17 +91,79 @@ class TestModalEnvInjection:
                 @staticmethod
                 async def aio(*args: object, **kwargs: object) -> _FakeProc:
                     captured.append((args, kwargs))
-                    return _FakeProc()  # type: ignore[return-value]
+                    return _FakeProc()
 
-            exec = _exec()  # type: ignore[assignment]
+            exec = _exec()
 
-        sbx = ModalSandbox(_FakeSbx())  # type: ignore[arg-type]
+        sbx = ModalSandbox(_FakeSbx())
         await sbx.exec(["echo", "hi"], timeout_s=5, env={})
 
         args, _ = captured[0]
         # No env prefix: first arg should be "echo"
         assert args[0] == "echo"
         assert args[1] == "hi"
+
+    @pytest.mark.anyio
+    async def test_copy_out_reads_remote_file(self, tmp_path: Path) -> None:
+        from runtime.providers.modal_provider import ModalSandbox
+
+        class _AsyncMethod:
+            def __init__(self, fn: object) -> None:
+                self.aio = fn
+
+        class _FakeRemote:
+            def __init__(self) -> None:
+                self._chunks = [b"abc", b"123", b""]
+                self.read = _AsyncMethod(self._read)
+                self.close = _AsyncMethod(self._close)
+
+            async def _read(self, n: int) -> bytes:
+                return self._chunks.pop(0)
+
+            async def _close(self) -> None:
+                pass
+
+        class _FakeSbx:
+            object_id = "fake-id"
+
+            def __init__(self) -> None:
+                self._remote = _FakeRemote()
+                self.open = _AsyncMethod(self._open)
+
+            async def _open(self, path: str, mode: str) -> _FakeRemote:
+                assert path == "/work/out.txt"
+                assert mode == "rb"
+                return self._remote
+
+        sbx = ModalSandbox(_FakeSbx())
+        target = tmp_path / "copied.bin"
+        await sbx.copy_out("/work/out.txt", str(target))
+
+        assert target.read_bytes() == b"abc123"
+
+
+class TestModalCredDetection:
+    def test_requires_full_env_pair(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        from tests.runtime.conftest import _modal_creds_available
+
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("MODAL_TOKEN_ID", "tid")
+        monkeypatch.delenv("MODAL_TOKEN_SECRET", raising=False)
+
+        assert _modal_creds_available() is False
+
+    def test_accepts_active_profile(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        from tests.runtime.conftest import _modal_creds_available
+
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.delenv("MODAL_TOKEN_ID", raising=False)
+        monkeypatch.delenv("MODAL_TOKEN_SECRET", raising=False)
+        (tmp_path / ".modal.toml").write_text(
+            "[default]\nactive = true\ntoken_id = 'tid'\ntoken_secret = 'tsecret'\n",
+            encoding="utf-8",
+        )
+
+        assert _modal_creds_available() is True
 
 
 @pytest.mark.live

@@ -14,7 +14,7 @@ import uuid
 from asyncio import subprocess as asproc
 from collections.abc import AsyncIterator, Mapping
 
-from contracts.shared import MountSpec
+from contracts.shared import MountSpec, ResourceSpec
 from contracts.task import TaskSpec
 from runtime.abi import ProcessHandle, SandboxHandle
 from runtime.assets import plan_mounts
@@ -121,7 +121,7 @@ class LocalSandbox:
             self._engine.binary,
             "inspect",
             "--format",
-            "{{.State.ExitCode}}",
+            "{{.State.Running}} {{.State.ExitCode}}",
             self._name,
             stdout=asproc.PIPE,
             stderr=asproc.DEVNULL,
@@ -129,8 +129,14 @@ class LocalSandbox:
         stdout, _ = await proc.communicate()
         if proc.returncode != 0:
             return None
+        parts = stdout.decode().strip().split()
+        if len(parts) != 2:
+            return None
+        running, exit_code = parts
+        if running.lower() == "true":
+            return None
         try:
-            return int(stdout.strip())
+            return int(exit_code)
         except ValueError:
             return None
 
@@ -146,8 +152,9 @@ class LocalProvider:
     async def create(self, task: TaskSpec) -> SandboxHandle:
         """Start a detached container with PID1=sleep infinity."""
         container_name = f"aynilo_{task.task_id[:16]}_{uuid.uuid4().hex[:8]}"
-        mounts = plan_mounts(list(task.inputs))
+        mounts = plan_mounts(list(task.inputs), list(task.mounts))
         mount_flags = _mount_flags(mounts)
+        resource_flags = _resource_flags(task.resources, self._engine)
 
         cmd = [
             self._engine.binary,
@@ -158,6 +165,7 @@ class LocalProvider:
             container_name,
             "-w",
             "/work",
+            *resource_flags,
             *mount_flags,
             task.image,
             "sleep",
@@ -179,4 +187,17 @@ def _mount_flags(mounts: list[MountSpec]) -> list[str]:
     for m in mounts:
         ro = ":ro" if m.read_only else ""
         flags += ["-v", f"{m.src}:{m.dst}{ro}"]
+    return flags
+
+
+def _resource_flags(resources: ResourceSpec, engine: Engine) -> list[str]:
+    flags: list[str] = []
+    if resources.cpu > 0:
+        flags += ["--cpus", str(resources.cpu)]
+    if resources.memory_mb > 0:
+        flags += ["--memory", f"{resources.memory_mb}m"]
+    if resources.gpu > 0:
+        if engine.binary != "docker":
+            raise RuntimeError("GPU resources require docker backend")
+        flags += ["--gpus", str(resources.gpu)]
     return flags

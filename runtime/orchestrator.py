@@ -13,15 +13,18 @@ Responsibilities:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from collections.abc import AsyncIterator
 
 import anyio
 
 from contracts.result import ResultSpec
+from contracts.shared import RunStatus
 from contracts.task import TaskSpec
 from contracts.trace import TraceSpec
-from runtime.abi import ProcessHandle, SandboxProvider
+from runtime.abi import ProcessHandle, SandboxHandle, SandboxProvider
+from runtime.assets import stage_output_path, store_blob
 from runtime.status import normalize_exit
 from runtime.trace_builder import TraceBuilder
 
@@ -55,6 +58,55 @@ def _state_hash(run_id: str, step_idx: int) -> str:
     return hashlib.sha256(f"{run_id}:{step_idx}".encode()).hexdigest()
 
 
+def _stderr_text(err_bytes: bytes, error: str) -> str:
+    stderr = err_bytes.decode(errors="replace")
+    if not error:
+        return stderr
+    if not stderr:
+        return error
+    suffix = "" if stderr.endswith("\n") else "\n"
+    return f"{stderr}{suffix}{error}"
+
+
+def _result(
+    *,
+    run_id: str,
+    task: TaskSpec,
+    exit_code: int,
+    status: RunStatus,
+    trace: TraceSpec,
+    artifact_refs: list[str],
+    error: str = "",
+) -> ResultSpec:
+    return ResultSpec(
+        run_id=run_id,
+        task_id=task.task_id,
+        exit_code=exit_code,
+        status=status,
+        trace_id=trace.trace_id,
+        artifact_refs=list(artifact_refs),
+        error=error,
+    )
+
+
+async def _collect_artifacts(
+    sbx: SandboxHandle,
+    task: TaskSpec,
+    run_id: str,
+) -> list[str]:
+    refs: list[str] = []
+    for idx, output in enumerate(task.outputs):
+        _name, stage_path = stage_output_path(run_id, output, idx)
+        try:
+            await sbx.copy_out(output, str(stage_path))
+            artifact = store_blob(stage_path, name=_name)
+            refs.append(artifact.sha256)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                stage_path.unlink()
+    return refs
+
+
 async def run_task(
     provider: SandboxProvider,
     task: TaskSpec,
@@ -73,41 +125,55 @@ async def run_task(
     )
     exec_env = build_exec_env(dict(task.env), effective_run_id, seed)
 
+    sbx: SandboxHandle | None = None
     timed_out = False
     exit_code = -1
     out_bytes = b""
     err_bytes = b""
+    artifact_refs: list[str] = []
+    error = ""
 
-    sbx = await provider.create(task)
-    builder.set_sandbox_id(sbx.object_id)
     try:
+        sbx = await provider.create(task)
+        builder.set_sandbox_id(sbx.object_id)
         proc = await sbx.exec(list(task.cmd), task.timeout_s, exec_env)
-        try:
-            with anyio.move_on_after(task.timeout_s) as cancel_scope:
-                exit_code, out_bytes, err_bytes = await _drain(proc)
-            if cancel_scope.cancelled_caught:
-                timed_out = True
-                exit_code = -1
-        finally:
-            if timed_out:
-                await anyio.to_thread.run_sync(lambda: None)  # yield
+        with anyio.move_on_after(task.timeout_s) as cancel_scope:
+            exit_code, out_bytes, err_bytes = await _drain(proc)
+        if cancel_scope.cancelled_caught:
+            timed_out = True
+            exit_code = -1
+            error = f"timed out after {task.timeout_s}s"
+        else:
+            artifact_refs = await _collect_artifacts(sbx, task, effective_run_id)
+    except Exception as exc:
+        if not timed_out:
+            error = str(exc) or exc.__class__.__name__
     finally:
-        await sbx.terminate()
+        if sbx is not None:
+            with contextlib.suppress(Exception):
+                await sbx.terminate()
 
     builder.append_step(
         state_hash=_state_hash(effective_run_id, 0),
         action={"cmd": list(task.cmd)},
         stdout=out_bytes.decode(errors="replace"),
-        stderr=err_bytes.decode(errors="replace"),
+        stderr=_stderr_text(err_bytes, error),
     )
+    builder.set_artifacts(artifact_refs)
 
-    status = normalize_exit(exit_code, timed_out=timed_out)
+    status = (
+        RunStatus.ERROR
+        if error and not timed_out
+        else normalize_exit(exit_code, timed_out=timed_out)
+    )
     trace = builder.build()
-    result = ResultSpec(
+    result = _result(
         run_id=effective_run_id,
-        task_id=task.task_id,
+        task=task,
         exit_code=exit_code,
         status=status,
-        trace_id=trace.trace_id,
+        trace=trace,
+        artifact_refs=artifact_refs,
+        error=error,
     )
     return result, trace

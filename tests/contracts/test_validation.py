@@ -9,6 +9,7 @@ from contracts.judge import JudgeMode, JudgeSpec
 from contracts.run import RunSpec
 from contracts.shared import RunStatus
 from contracts.task import TaskSpec
+from contracts.trace import TraceSpec
 
 _IMG = "ghcr.io/aynilo/base@sha256:" + "a" * 64
 
@@ -46,6 +47,27 @@ class TestCIDIntegrity:
         t2 = _task(cmd=["echo", "b"])
         assert t1.task_id != t2.task_id
 
+    def test_prefilled_matching_task_id_is_accepted(self) -> None:
+        task = _task()
+        echoed = TaskSpec(**task.model_dump(mode="json"))
+        assert echoed.task_id == task.task_id
+
+    def test_supplied_task_id_mismatch_is_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="id mismatch"):
+            _task(task_id="deadbeef")
+
+    def test_supplied_run_id_mismatch_is_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="id mismatch"):
+            RunSpec(run_id="deadbeef")
+
+    def test_supplied_judge_id_mismatch_is_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="id mismatch"):
+            JudgeSpec(judge_id="deadbeef")
+
+    def test_supplied_trace_id_mismatch_is_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="id mismatch"):
+            TraceSpec(run_id="r1", trace_id="deadbeef")
+
 
 class TestDefaults:
     def test_judge_default_deterministic(self) -> None:
@@ -68,3 +90,11 @@ class TestDefaults:
     def test_run_status_enum_values(self) -> None:
         assert RunStatus.SUCCESS.value == "success"
         assert RunStatus.TIMEOUT.value == "timeout"
+
+    def test_input_artifact_name_rejects_traversal(self) -> None:
+        with pytest.raises(ValidationError, match="artifact name"):
+            _task(inputs=[{"name": "../passwd", "sha256": "a" * 64}])
+
+    def test_output_path_rejects_parent_traversal(self) -> None:
+        with pytest.raises(ValidationError, match="output path"):
+            _task(outputs=["../../etc/passwd"])

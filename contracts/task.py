@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
+from pathlib import PurePosixPath
 from typing import Any
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from contracts.base import Versioned
-from contracts.ids import cid_body
+from contracts.ids import ensure_cid
 from contracts.shared import ArtifactRef, MountSpec, ResourceSpec
 
 _DIGEST_RE = re.compile(r"@sha256:[a-f0-9]{64}$")
@@ -18,6 +19,20 @@ def validate_image_ref(image: str) -> None:
     """Raise ValueError if image is not digest-pinned."""
     if not _DIGEST_RE.search(image):
         raise ValueError(f"image must be digest-pinned (name@sha256:<hex>), got: {image!r}")
+
+
+def validate_output_path(path: str) -> str:
+    """Allow file-like container paths, but reject traversal and empty tails."""
+    if not path:
+        raise ValueError("output path must be non-empty")
+    if "\\" in path:
+        raise ValueError(f"output path must use POSIX separators: {path!r}")
+    pure = PurePosixPath(path)
+    if pure.name in {"", ".", ".."}:
+        raise ValueError(f"output path must name a file, got: {path!r}")
+    if any(part == ".." for part in pure.parts):
+        raise ValueError(f"output path must not traverse directories: {path!r}")
+    return path
 
 
 class TaskSpec(Versioned):
@@ -33,6 +48,13 @@ class TaskSpec(Versioned):
     outputs: list[str] = Field(default_factory=list)
     timeout_s: int = 900
 
+    @field_validator("outputs")
+    @classmethod
+    def _validate_outputs(cls, outputs: list[str]) -> list[str]:
+        for output in outputs:
+            validate_output_path(output)
+        return outputs
+
     @model_validator(mode="before")
     @classmethod
     def _validate_image(cls, data: Any) -> Any:
@@ -42,9 +64,6 @@ class TaskSpec(Versioned):
 
     @model_validator(mode="after")
     def _compute_cid(self) -> TaskSpec:
-        if self.task_id:
-            return self
         data = self.model_dump(mode="json")
-        new_id = cid_body(data, "task_id", "schema_version")
-        object.__setattr__(self, "task_id", new_id)
+        object.__setattr__(self, "task_id", ensure_cid(data, "task_id", "schema_version"))
         return self

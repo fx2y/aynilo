@@ -28,7 +28,7 @@ def docker_engine() -> str:
 
 def _modal_creds_available() -> bool:
     """Detect Modal credentials from env vars or ~/.modal.toml active profile."""
-    if os.environ.get("MODAL_TOKEN_ID") or os.environ.get("MODAL_TOKEN_SECRET"):
+    if os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET"):
         return True
     toml_path = Path.home() / ".modal.toml"
     if not toml_path.exists():
@@ -107,7 +107,7 @@ class MockProcess:
         self.stderr: AsyncIterator[bytes] = self._gen(stderr)
 
     @staticmethod
-    async def _gen(data: bytes) -> AsyncIterator[bytes]:  # type: ignore[misc]
+    async def _gen(data: bytes) -> AsyncIterator[bytes]:
         yield data
 
     async def wait(self) -> int:
@@ -126,18 +126,28 @@ class MockSandbox:
         stderr: bytes = b"",
         exit_code: int = 0,
         object_id: str | None = "mock-sandbox-id",
+        copy_out_files: dict[str, bytes] | None = None,
+        exec_error: Exception | None = None,
     ) -> None:
         self._process_kwargs = {"stdout": stdout, "stderr": stderr, "exit_code": exit_code}
+        self._copy_out_files = dict(copy_out_files or {})
+        self._exec_error = exec_error
         self.object_id = object_id
 
     async def exec(self, cmd: list[str], timeout_s: int, env: Mapping[str, str]) -> MockProcess:
+        if self._exec_error is not None:
+            raise self._exec_error
         return MockProcess(**self._process_kwargs)  # type: ignore[arg-type]
 
     async def terminate(self) -> None:
         pass
 
     async def copy_out(self, src: str, dst: str) -> None:
-        pass
+        if src not in self._copy_out_files:
+            raise FileNotFoundError(src)
+        target = Path(dst)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(self._copy_out_files[src])
 
     async def wait(self) -> int:
         return self._process_kwargs["exit_code"]  # type: ignore[return-value]
@@ -149,9 +159,17 @@ class MockSandbox:
 class MockProvider:
     """Minimal SandboxProvider mock; creates MockSandbox instances."""
 
-    def __init__(self, name: str = "mock", **sandbox_kwargs: object) -> None:
+    def __init__(
+        self,
+        name: str = "mock",
+        create_error: Exception | None = None,
+        **sandbox_kwargs: object,
+    ) -> None:
         self.name = name
+        self._create_error = create_error
         self._sandbox_kwargs = sandbox_kwargs
 
     async def create(self, task: object) -> MockSandbox:
+        if self._create_error is not None:
+            raise self._create_error
         return MockSandbox(**self._sandbox_kwargs)  # type: ignore[arg-type]

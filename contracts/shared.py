@@ -3,10 +3,24 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from pathlib import PurePosixPath
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from contracts.base import Model
+
+
+def validate_artifact_name(name: str) -> str:
+    """Reject path traversal and separators in artifact display names."""
+    if not name:
+        raise ValueError("artifact name must be non-empty")
+    if name in {".", ".."}:
+        raise ValueError(f"artifact name must not be dot-path: {name!r}")
+    if "/" in name or "\\" in name:
+        raise ValueError(f"artifact name must not contain path separators: {name!r}")
+    if any(part == ".." for part in PurePosixPath(name).parts):
+        raise ValueError(f"artifact name must not traverse directories: {name!r}")
+    return name
 
 
 class RunStatus(StrEnum):
@@ -35,6 +49,11 @@ class ArtifactRef(Model):
     name: str
     sha256: str  # content-addressed digest
     size_bytes: int = 0
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        return validate_artifact_name(value)
 
 
 class BudgetSpec(Model):

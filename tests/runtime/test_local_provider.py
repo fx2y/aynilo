@@ -9,6 +9,7 @@ import shutil
 
 import pytest
 
+from contracts.shared import ResourceSpec
 from runtime.providers.local_engine import Engine, detect_engine
 
 
@@ -60,3 +61,59 @@ async def test_local_create_exec_echo(docker_engine: str, require_asyncio: None)
 def test_engine_name_property(engine_name: str) -> None:
     engine = Engine(binary=engine_name)
     assert engine.name == engine_name
+
+
+@pytest.mark.anyio
+async def test_local_poll_returns_none_while_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    from runtime.providers import local_provider
+
+    class _Proc:
+        returncode = 0
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            return b"true 0\n", b""
+
+    async def _fake_create_subprocess_exec(*args: object, **kwargs: object) -> _Proc:
+        return _Proc()
+
+    monkeypatch.setattr(
+        "runtime.providers.local_provider.asyncio.create_subprocess_exec",
+        _fake_create_subprocess_exec,
+    )
+    sandbox = local_provider.LocalSandbox(Engine(binary="docker"), "cid")
+    assert await sandbox.poll() is None
+
+
+@pytest.mark.anyio
+async def test_local_poll_returns_exit_code_when_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    from runtime.providers import local_provider
+
+    class _Proc:
+        returncode = 0
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            return b"false 7\n", b""
+
+    async def _fake_create_subprocess_exec(*args: object, **kwargs: object) -> _Proc:
+        return _Proc()
+
+    monkeypatch.setattr(
+        "runtime.providers.local_provider.asyncio.create_subprocess_exec",
+        _fake_create_subprocess_exec,
+    )
+    sandbox = local_provider.LocalSandbox(Engine(binary="docker"), "cid")
+    assert await sandbox.poll() == 7
+
+
+def test_resource_flags_include_cpu_memory_and_gpu_for_docker() -> None:
+    from runtime.providers.local_provider import _resource_flags
+
+    flags = _resource_flags(ResourceSpec(cpu=2.5, memory_mb=1024, gpu=1), Engine(binary="docker"))
+    assert flags == ["--cpus", "2.5", "--memory", "1024m", "--gpus", "1"]
+
+
+def test_resource_flags_reject_gpu_on_podman() -> None:
+    from runtime.providers.local_provider import _resource_flags
+
+    with pytest.raises(RuntimeError, match="docker backend"):
+        _resource_flags(ResourceSpec(gpu=1), Engine(binary="podman"))

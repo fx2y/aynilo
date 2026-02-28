@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
 from contracts.judge import JudgeSpec
 from contracts.result import ResultSpec
@@ -15,7 +16,7 @@ from contracts.trace import TraceSpec
 
 EXAMPLES_DIR = Path(__file__).parent.parent.parent / "examples"
 
-_SPECS = [
+_SPECS: list[tuple[str, type[BaseModel]]] = [
     ("task", TaskSpec),
     ("run", RunSpec),
     ("judge", JudgeSpec),
@@ -25,11 +26,11 @@ _SPECS = [
 
 
 @pytest.mark.parametrize("name,cls", _SPECS, ids=[n for n, _ in _SPECS])
-def test_example_roundtrip(name: str, cls: type) -> None:
+def test_example_roundtrip(name: str, cls: type[BaseModel]) -> None:
     """Load example fixture, parse, re-serialize, assert identical bytes."""
     path = EXAMPLES_DIR / f"{name}.json"
     assert path.exists(), f"Missing example: {path} — run `make gen`"
     raw = path.read_text()
-    parsed = cls.model_validate_json(raw)  # type: ignore[attr-defined]
-    re_encoded = json.dumps(parsed.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"  # type: ignore[attr-defined]
+    parsed = cls.model_validate_json(raw)
+    re_encoded = json.dumps(parsed.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
     assert re_encoded == raw, f"Roundtrip failed for {name}"

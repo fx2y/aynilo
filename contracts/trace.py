@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import Field, model_validator
 
 from contracts.base import Model, Versioned
-from contracts.ids import cid_body
+from contracts.ids import ensure_cid
 from contracts.shared import TraceMeta
 
 
@@ -33,9 +33,6 @@ class TraceSpec(Versioned):
 
     @model_validator(mode="after")
     def _compute_cid(self) -> TraceSpec:
-        if self.trace_id:
-            return self
         data = self.model_dump(mode="json")
-        new_id = cid_body(data, "trace_id", "schema_version")
-        object.__setattr__(self, "trace_id", new_id)
+        object.__setattr__(self, "trace_id", ensure_cid(data, "trace_id", "schema_version"))
         return self
