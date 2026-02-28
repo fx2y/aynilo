@@ -1,0 +1,5 @@
+id: oracle_fails_001
+prompt: "produce wrong output"
+timeout_s: 60
+judge:
+  type: deterministic
