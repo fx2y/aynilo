@@ -46,7 +46,8 @@ async def test_provider_parity(
         name="parity-test",
         version="0.1.0",
         image=image,
-        cmd=["echo", "hello-parity"],
+        cmd=["sh", "-lc", "pwd && printf hello-parity > out.txt && cat out.txt"],
+        outputs=["/work/out.txt"],
         timeout_s=60,
     )
 
@@ -64,6 +65,7 @@ async def test_provider_parity(
     assert local_canonical == modal_canonical
     assert local_result.status == modal_result.status
     assert local_result.exit_code == modal_result.exit_code
+    assert local_result.artifact_refs == modal_result.artifact_refs
 
 
 def test_canonicalize_trace_for_diff_removes_meta() -> None:

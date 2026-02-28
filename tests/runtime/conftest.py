@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import shutil
 import tomllib
@@ -44,20 +45,39 @@ def _modal_creds_available() -> bool:
         return False
 
 
-@pytest.fixture(scope="session")
-def modal_available() -> bool:
-    """Return True if Modal is installed and creds available (env or ~/.modal.toml)."""
+def _modal_package_available() -> bool:
+    """Return True when the Modal SDK can be imported in the active env."""
     try:
-        import modal  # noqa: F401
+        importlib.import_module("modal")
     except ImportError:
         return False
-    return _modal_creds_available()
+    return True
+
+
+def _modal_skip_reason() -> str | None:
+    """Return explicit Modal preflight failure text, else None."""
+    if not _modal_package_available():
+        return "Modal package not installed; run `uv sync --locked`"
+    if not _modal_creds_available():
+        return "Modal credentials not available"
+    return None
+
+
+@pytest.fixture(scope="session")
+def modal_skip_reason() -> str | None:
+    return _modal_skip_reason()
+
+
+@pytest.fixture(scope="session")
+def modal_available(modal_skip_reason: str | None) -> bool:
+    """Return True if Modal is installed and creds available (env or ~/.modal.toml)."""
+    return modal_skip_reason is None
 
 
 @pytest.fixture
-def skip_no_modal(modal_available: bool) -> None:
-    if not modal_available:
-        pytest.skip("Modal credentials not available")
+def skip_no_modal(modal_skip_reason: str | None) -> None:
+    if modal_skip_reason is not None:
+        pytest.skip(modal_skip_reason)
 
 
 @pytest.fixture

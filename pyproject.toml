@@ -12,7 +12,16 @@ build-backend = "hatchling.build"
 packages = ["contracts", "runtime"]
 
 [dependency-groups]
-dev = ["ruff", "mypy", "pytest", "pre-commit", "pytest-anyio", "anyio[trio]", "hatchling"]
+dev = [
+    "ruff",
+    "mypy",
+    "pytest",
+    "pre-commit",
+    "pytest-anyio",
+    "anyio[trio]",
+    "hatchling",
+    "modal",
+]
 
 [tool.ruff]
 line-length = 100

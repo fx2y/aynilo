@@ -18,6 +18,7 @@ from contracts.shared import MountSpec
 from contracts.task import TaskSpec
 from runtime.abi import ProcessHandle, SandboxHandle
 from runtime.assets import plan_mounts
+from runtime.providers.common import DEFAULT_WORKDIR
 
 
 class ModalProcess:
@@ -54,10 +55,12 @@ class ModalSandbox:
         timeout_s: int,
         env: Mapping[str, str],
     ) -> ProcessHandle:
-        # Modal exec() has no native per-exec env; inject via POSIX `env` prefix.
-        env_args = [f"{k}={v}" for k, v in sorted(env.items())]
-        full_cmd = ["env", "--", *env_args, *cmd] if env_args else cmd
-        proc = await self._sbx.exec.aio(*full_cmd, timeout=timeout_s)
+        proc = await self._sbx.exec.aio(
+            *cmd,
+            timeout=timeout_s,
+            workdir=DEFAULT_WORKDIR,
+            env=dict(sorted(env.items())) or None,
+        )
         return ModalProcess(proc)
 
     async def terminate(self) -> None:
@@ -110,6 +113,7 @@ class ModalProvider:
             app=app,
             cpu=task.resources.cpu,
             memory=task.resources.memory_mb,
+            workdir=DEFAULT_WORKDIR,
         )
         try:
             await _seed_mounts(sbx, mounts)

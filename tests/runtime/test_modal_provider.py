@@ -29,12 +29,12 @@ class TestModalProviderShape:
         assert sbx.object_id is None
 
 
-class TestModalEnvInjection:
-    """Validate env vars are passed via POSIX `env` prefix in Modal exec."""
+class TestModalExecConfig:
+    """Validate ModalSandbox.exec uses the native SDK env/workdir hooks."""
 
     @pytest.mark.anyio
-    async def test_exec_injects_env_as_prefix(self) -> None:
-        """ModalSandbox.exec must prepend env KEY=VAL args when env is non-empty."""
+    async def test_exec_uses_native_env_and_workdir(self) -> None:
+        from runtime.providers.common import DEFAULT_WORKDIR
         from runtime.providers.modal_provider import ModalProcess, ModalSandbox
 
         captured: list[tuple[tuple[object, ...], dict[str, object]]] = []
@@ -64,18 +64,14 @@ class TestModalEnvInjection:
         assert isinstance(proc, ModalProcess)
         assert len(captured) == 1
         args, kwargs = captured[0]
-        # First arg must be "env", second "--", then K=V pairs, then original cmd
-        assert args[0] == "env"
-        assert args[1] == "--"
-        assert "RUN_ID=r1" in args
-        assert "SEED=0" in args
-        assert args[-2] == "echo"
-        assert args[-1] == "hello"
+        assert args == ("echo", "hello")
         assert kwargs.get("timeout") == 10
+        assert kwargs.get("workdir") == DEFAULT_WORKDIR
+        assert kwargs.get("env") == {"RUN_ID": "r1", "SEED": "0"}
 
     @pytest.mark.anyio
-    async def test_exec_no_env_prefix_when_empty(self) -> None:
-        """ModalSandbox.exec must not prepend env prefix when env dict is empty."""
+    async def test_exec_omits_env_when_empty(self) -> None:
+        from runtime.providers.common import DEFAULT_WORKDIR
         from runtime.providers.modal_provider import ModalSandbox
 
         captured: list[tuple[tuple[object, ...], dict[str, object]]] = []
@@ -98,10 +94,10 @@ class TestModalEnvInjection:
         sbx = ModalSandbox(_FakeSbx())
         await sbx.exec(["echo", "hi"], timeout_s=5, env={})
 
-        args, _ = captured[0]
-        # No env prefix: first arg should be "echo"
-        assert args[0] == "echo"
-        assert args[1] == "hi"
+        args, kwargs = captured[0]
+        assert args == ("echo", "hi")
+        assert kwargs.get("workdir") == DEFAULT_WORKDIR
+        assert kwargs.get("env") is None
 
     @pytest.mark.anyio
     async def test_copy_out_reads_remote_file(self, tmp_path: Path) -> None:
@@ -165,12 +161,30 @@ class TestModalCredDetection:
 
         assert _modal_creds_available() is True
 
+    def test_skip_reason_names_missing_package(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from tests.runtime import conftest
+
+        monkeypatch.setattr(conftest, "_modal_package_available", lambda: False)
+        monkeypatch.setattr(conftest, "_modal_creds_available", lambda: True)
+
+        assert (
+            conftest._modal_skip_reason() == "Modal package not installed; run `uv sync --locked`"
+        )
+
+    def test_skip_reason_names_missing_creds(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from tests.runtime import conftest
+
+        monkeypatch.setattr(conftest, "_modal_package_available", lambda: True)
+        monkeypatch.setattr(conftest, "_modal_creds_available", lambda: False)
+
+        assert conftest._modal_skip_reason() == "Modal credentials not available"
+
 
 @pytest.mark.live
 @pytest.mark.modal
 @pytest.mark.anyio
 async def test_modal_create_exec_echo(skip_no_modal: None, require_asyncio: None) -> None:
-    """Live: create Modal sandbox, exec echo, stream stdout, wait, terminate (asyncio-only)."""
+    """Live: create Modal sandbox, exec from /work, stream stdout, wait, terminate."""
     from contracts.task import TaskSpec
     from runtime.providers.modal_provider import ModalProvider
 
@@ -184,12 +198,18 @@ async def test_modal_create_exec_echo(skip_no_modal: None, require_asyncio: None
     )
 
     sbx = await provider.create(task)
-    proc = await sbx.exec(["echo", "hello"], timeout_s=10, env={})
+    proc = await sbx.exec(
+        ["sh", "-lc", "pwd && printf hello > out.txt && cat out.txt"],
+        timeout_s=10,
+        env={},
+    )
     out: list[bytes] = []
     async for chunk in proc.stdout:
         out.append(chunk)
     code = await proc.wait()
     await sbx.terminate()
 
+    stdout = b"".join(out)
     assert code == 0
-    assert b"hello" in b"".join(out)
+    assert b"/work" in stdout
+    assert b"hello" in stdout

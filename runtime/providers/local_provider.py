@@ -18,6 +18,7 @@ from contracts.shared import MountSpec, ResourceSpec
 from contracts.task import TaskSpec
 from runtime.abi import ProcessHandle, SandboxHandle
 from runtime.assets import plan_mounts
+from runtime.providers.common import DEFAULT_WORKDIR
 from runtime.providers.local_engine import Engine, detect_engine
 from runtime.streams import read_asyncio_stream
 
@@ -164,7 +165,7 @@ class LocalProvider:
             "--name",
             container_name,
             "-w",
-            "/work",
+            DEFAULT_WORKDIR,
             *resource_flags,
             *mount_flags,
             task.image,
