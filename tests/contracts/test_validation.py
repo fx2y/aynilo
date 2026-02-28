@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from contracts.judge import JudgeMode, JudgeSpec
+from contracts.judge import JudgeMode, JudgeSpec, LLMJudgeConfig
 from contracts.run import RunSpec
 from contracts.shared import RunStatus
 from contracts.task import TaskSpec
@@ -75,14 +75,29 @@ class TestDefaults:
         j = JudgeSpec()
         assert j.mode == JudgeMode.DETERMINISTIC
         assert j.is_deterministic
+        assert j.llm is None
+
+    def test_judge_llm_requires_llm_config(self) -> None:
+        with pytest.raises(Exception, match="llm"):
+            JudgeSpec(mode=JudgeMode.LLM)
 
     def test_judge_llm_requires_model(self) -> None:
         with pytest.raises(Exception, match="model"):
-            JudgeSpec(mode=JudgeMode.LLM)
+            JudgeSpec(mode=JudgeMode.LLM, llm={"model": "", "rubric_id": "rubric/v1"})
 
-    def test_judge_llm_requires_prompt(self) -> None:
-        with pytest.raises(Exception, match="prompt"):
-            JudgeSpec(mode=JudgeMode.LLM, model="gpt-4o")
+    def test_judge_llm_requires_rubric_id(self) -> None:
+        with pytest.raises(Exception, match="rubric_id"):
+            JudgeSpec(mode=JudgeMode.LLM, llm={"model": "gpt-4o", "rubric_id": ""})
+
+    def test_judge_llm_valid_with_model_and_rubric(self) -> None:
+        j = JudgeSpec(
+            mode=JudgeMode.LLM,
+            llm=LLMJudgeConfig(model="gpt-4.1-mini", rubric_id="rubric/v1"),
+        )
+        assert j.mode == JudgeMode.LLM
+        assert not j.is_deterministic
+        assert j.llm is not None
+        assert j.llm.n == 3  # default
 
     def test_image_must_be_digest_pinned(self) -> None:
         with pytest.raises(Exception, match="digest-pinned"):

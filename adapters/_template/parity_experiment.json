@@ -1,0 +1,8 @@
+{
+  "adapter": "_template",
+  "dataset_path": null,
+  "seeds": [],
+  "resolved_mean": null,
+  "resolved_std": null,
+  "note": "stub — run parity.py to populate"
+}

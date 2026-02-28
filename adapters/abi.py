@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from contracts.base import Model
 
@@ -15,6 +15,7 @@ class AdapterOutput(Model):
     task_dirs: list[str]  # relative paths under out/
 
 
+@runtime_checkable
 class DatasetAdapter(Protocol):
     """Convert an external benchmark into Terminal-Bench task dirs."""
 

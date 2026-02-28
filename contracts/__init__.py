@@ -2,7 +2,7 @@
 
 from contracts.base import SCHEMA_V, Model, Versioned
 from contracts.ids import canonical_json, cid_body, validate_cid
-from contracts.judge import JudgeMode, JudgeSpec
+from contracts.judge import DeterministicJudgeConfig, JudgeMode, JudgeSpec, LLMJudgeConfig
 from contracts.registry import TOP_LEVEL_SCHEMAS
 from contracts.result import ResultSpec
 from contracts.run import RunSpec
@@ -27,8 +27,10 @@ __all__ = [
     "ArtifactRef",
     "BudgetSpec",
     # specs
+    "DeterministicJudgeConfig",
     "JudgeMode",
     "JudgeSpec",
+    "LLMJudgeConfig",
     "Model",
     "MountSpec",
     "ResourceSpec",

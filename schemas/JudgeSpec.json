@@ -1,5 +1,12 @@
 {
   "$defs": {
+    "DeterministicJudgeConfig": {
+      "additionalProperties": false,
+      "description": "Config for deterministic judge: exit code is truth; no tunable knobs.",
+      "properties": {},
+      "title": "DeterministicJudgeConfig",
+      "type": "object"
+    },
     "JudgeMode": {
       "enum": [
         "deterministic",
@@ -7,33 +14,59 @@
       ],
       "title": "JudgeMode",
       "type": "string"
+    },
+    "LLMJudgeConfig": {
+      "additionalProperties": false,
+      "description": "Config for LLM judge: pinned model + rubric + self-consistency budget.",
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "n": {
+          "default": 3,
+          "title": "N",
+          "type": "integer"
+        },
+        "rubric_id": {
+          "title": "Rubric Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "rubric_id"
+      ],
+      "title": "LLMJudgeConfig",
+      "type": "object"
     }
   },
   "additionalProperties": false,
+  "description": "Global judge configuration: mode + mode-specific subconfig.",
   "properties": {
-    "consistency_samples": {
-      "default": 1,
-      "title": "Consistency Samples",
-      "type": "integer"
+    "deterministic": {
+      "$ref": "#/$defs/DeterministicJudgeConfig",
+      "default": {}
     },
     "judge_id": {
       "default": "",
       "title": "Judge Id",
       "type": "string"
     },
+    "llm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LLMJudgeConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "mode": {
       "$ref": "#/$defs/JudgeMode",
       "default": "deterministic"
-    },
-    "model": {
-      "default": "",
-      "title": "Model",
-      "type": "string"
-    },
-    "prompt_ref": {
-      "default": "",
-      "title": "Prompt Ref",
-      "type": "string"
     },
     "schema_version": {
       "const": "0.1",
