@@ -15,6 +15,7 @@ from contracts.shared import (
     TraceMeta,
 )
 from contracts.task import TaskSpec, validate_image_ref
+from contracts.taskset import TaskSetParams, TaskSetSpec
 from contracts.trace import Step, TraceSpec
 
 __all__ = [
@@ -35,6 +36,8 @@ __all__ = [
     "RunSpec",
     "RunStatus",
     "Step",
+    "TaskSetParams",
+    "TaskSetSpec",
     "TaskSpec",
     "TraceMeta",
     "TraceSpec",

@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "BudgetSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "max_cost_usd": {
+          "default": 0.0,
+          "title": "Max Cost Usd",
+          "type": "number"
+        },
+        "max_steps": {
+          "default": 0,
+          "title": "Max Steps",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "default": 0,
+          "title": "Max Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "BudgetSpec",
+      "type": "object"
+    },
+    "TaskSetParams": {
+      "additionalProperties": false,
+      "description": "Expansion matrix: seeds, task cap, parallelism.",
+      "properties": {
+        "concurrency": {
+          "default": 1,
+          "title": "Concurrency",
+          "type": "integer"
+        },
+        "max_tasks": {
+          "default": 0,
+          "title": "Max Tasks",
+          "type": "integer"
+        },
+        "seeds": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Seeds",
+          "type": "array"
+        }
+      },
+      "title": "TaskSetParams",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "budgets": {
+      "$ref": "#/$defs/BudgetSpec"
+    },
+    "dataset_ref": {
+      "title": "Dataset Ref",
+      "type": "string"
+    },
+    "exclude": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Exclude",
+      "type": "array"
+    },
+    "include": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Include",
+      "type": "array"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "params": {
+      "$ref": "#/$defs/TaskSetParams"
+    },
+    "schema_version": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "taskset_id": {
+      "default": "",
+      "title": "Taskset Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "dataset_ref"
+  ],
+  "title": "TaskSetSpec",
+  "type": "object"
+}

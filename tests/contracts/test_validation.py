@@ -9,6 +9,7 @@ from contracts.judge import JudgeMode, JudgeSpec
 from contracts.run import RunSpec
 from contracts.shared import RunStatus
 from contracts.task import TaskSpec
+from contracts.taskset import TaskSetParams, TaskSetSpec
 from contracts.trace import TraceSpec
 
 _IMG = "ghcr.io/aynilo/base@sha256:" + "a" * 64
@@ -98,3 +99,39 @@ class TestDefaults:
     def test_output_path_rejects_parent_traversal(self) -> None:
         with pytest.raises(ValidationError, match="output path"):
             _task(outputs=["../../etc/passwd"])
+
+
+class TestTaskSetSpec:
+    def _ts(self, **kw: object) -> TaskSetSpec:
+        defaults: dict[str, object] = dict(name="smoke", dataset_ref="tb@2.0")
+        defaults.update(kw)
+        return TaskSetSpec(**defaults)  # type: ignore[arg-type]
+
+    def test_taskset_id_deterministic(self) -> None:
+        assert self._ts().taskset_id == self._ts().taskset_id
+
+    def test_taskset_id_changes_with_content(self) -> None:
+        assert self._ts(dataset_ref="a").taskset_id != self._ts(dataset_ref="b").taskset_id
+
+    def test_prefilled_matching_id_accepted(self) -> None:
+        ts = self._ts()
+        echoed = TaskSetSpec(**ts.model_dump(mode="json"))
+        assert echoed.taskset_id == ts.taskset_id
+
+    def test_prefilled_mismatched_id_rejected(self) -> None:
+        with pytest.raises(ValidationError, match="id mismatch"):
+            self._ts(taskset_id="deadbeef")
+
+    def test_rejects_unknown_fields(self) -> None:
+        with pytest.raises(ValidationError):
+            TaskSetSpec.model_validate({"name": "x", "dataset_ref": "y", "bogus": 1})
+
+    def test_default_params(self) -> None:
+        ts = self._ts()
+        assert ts.params.seeds == [0]
+        assert ts.params.max_tasks == 0
+        assert ts.params.concurrency == 1
+
+    def test_seeds_preserved(self) -> None:
+        ts = self._ts(params=TaskSetParams(seeds=[1, 2, 3]))
+        assert ts.params.seeds == [1, 2, 3]

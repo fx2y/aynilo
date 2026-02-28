@@ -1,0 +1,22 @@
+{
+  "budgets": {
+    "max_cost_usd": 0.0,
+    "max_steps": 200,
+    "max_tokens": 0
+  },
+  "dataset_ref": "terminal-bench@2.0",
+  "exclude": [],
+  "include": [
+    "**/task.yaml"
+  ],
+  "name": "tb2_smoke",
+  "params": {
+    "concurrency": 32,
+    "max_tasks": 20,
+    "seeds": [
+      0
+    ]
+  },
+  "schema_version": "0.1",
+  "taskset_id": "f8151dbcfe098ff0f94162c39f2ee3c4f874ef5dd69c07b5a00bdc1011bbd273"
+}

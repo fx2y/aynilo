@@ -12,6 +12,7 @@ from contracts.judge import JudgeSpec
 from contracts.result import ResultSpec
 from contracts.run import RunSpec
 from contracts.task import TaskSpec
+from contracts.taskset import TaskSetSpec
 from contracts.trace import TraceSpec
 
 EXAMPLES_DIR = Path(__file__).parent.parent.parent / "examples"
@@ -20,6 +21,7 @@ _SPECS: list[tuple[str, type[BaseModel]]] = [
     ("task", TaskSpec),
     ("run", RunSpec),
     ("judge", JudgeSpec),
+    ("taskset", TaskSetSpec),
     ("trace", TraceSpec),
     ("result", ResultSpec),
 ]

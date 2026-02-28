@@ -10,6 +10,7 @@ from contracts.result import ResultSpec
 from contracts.run import RunSpec
 from contracts.shared import ArtifactRef, BudgetSpec, ResourceSpec, RunStatus
 from contracts.task import TaskSpec
+from contracts.taskset import TaskSetParams, TaskSetSpec
 from contracts.trace import Step, TraceSpec
 
 OUT = Path("examples")
@@ -56,7 +57,21 @@ def _build_fixtures() -> list[tuple[str, object]]:
         status=RunStatus.SUCCESS,
         trace_id=trace.trace_id,
     )
-    return [("task", task), ("run", run), ("judge", judge), ("trace", trace), ("result", result)]
+    taskset = TaskSetSpec(
+        name="tb2_smoke",
+        dataset_ref="terminal-bench@2.0",
+        include=["**/task.yaml"],
+        params=TaskSetParams(seeds=[0], max_tasks=20, concurrency=32),
+        budgets=BudgetSpec(max_steps=200),
+    )
+    return [
+        ("task", task),
+        ("run", run),
+        ("judge", judge),
+        ("taskset", taskset),
+        ("trace", trace),
+        ("result", result),
+    ]
 
 
 def main() -> None:
