@@ -28,22 +28,14 @@ def canonicalize_trace_for_diff(trace: TraceSpec) -> dict[str, Any]:
 
 @pytest.mark.live
 @pytest.mark.anyio
-async def test_provider_parity(skip_no_modal: None, skip_no_docker: None) -> None:
-    """Live: same TaskSpec produces equivalent traces on both providers.
+async def test_provider_parity(
+    skip_no_modal: None, skip_no_docker: None, require_asyncio: None
+) -> None:
+    """Live: same TaskSpec produces equivalent traces on both providers (asyncio-only).
 
     Allowed deltas: timestamps, provider metadata, sandbox ids.
     Forbidden deltas: action ordering, stdout/stderr, exit code, status.
     """
-    try:
-        import sniffio
-
-        backend = sniffio.current_async_library()
-    except sniffio.AsyncLibraryNotFoundError:
-        backend = "asyncio"
-
-    if backend != "asyncio":
-        pytest.skip(f"Modal asyncio-only, got {backend}")
-
     from contracts.task import TaskSpec
     from runtime.orchestrator import run_task
     from runtime.provider_factory import get_provider

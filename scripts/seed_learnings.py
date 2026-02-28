@@ -1,4 +1,5 @@
 """Populate learnings DB."""
+
 import sqlite3
 
 db = sqlite3.connect("spec-0/00-learnings.sqlite")

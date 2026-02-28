@@ -14,6 +14,7 @@ Responsibilities:
 from __future__ import annotations
 
 import hashlib
+from collections.abc import AsyncIterator
 
 import anyio
 
@@ -33,9 +34,9 @@ def build_exec_env(task_env: dict[str, str], run_id: str, seed: int = 0) -> dict
     return {**task_env, "RUN_ID": run_id, "SEED": str(seed)}
 
 
-async def _read_all(stream: object, sink: list[bytes]) -> None:
+async def _read_all(stream: AsyncIterator[bytes], sink: list[bytes]) -> None:
     """Drain an async byte iterator into sink."""
-    async for chunk in stream:  # type: ignore[attr-defined]
+    async for chunk in stream:
         sink.append(chunk)
 
 

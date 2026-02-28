@@ -12,21 +12,26 @@ from __future__ import annotations
 import asyncio
 import uuid
 from asyncio import subprocess as asproc
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 
 from contracts.shared import MountSpec
 from contracts.task import TaskSpec
+from runtime.abi import ProcessHandle, SandboxHandle
 from runtime.assets import plan_mounts
 from runtime.providers.local_engine import Engine, detect_engine
+from runtime.streams import read_asyncio_stream
 
 
 class LocalProcess:
     """Wraps an asyncio subprocess from 'engine exec'."""
 
+    stdout: AsyncIterator[bytes]
+    stderr: AsyncIterator[bytes]
+
     def __init__(self, proc: asyncio.subprocess.Process) -> None:
         self._proc = proc
-        self.stdout = _stream_reader(proc.stdout)
-        self.stderr = _stream_reader(proc.stderr)
+        self.stdout = read_asyncio_stream(proc.stdout)
+        self.stderr = read_asyncio_stream(proc.stderr)
 
     async def wait(self) -> int:
         code = await self._proc.wait()
@@ -34,19 +39,6 @@ class LocalProcess:
 
     async def poll(self) -> int | None:
         return self._proc.returncode
-
-
-async def _stream_reader(
-    stream: asyncio.StreamReader | None,
-) -> AsyncIterator[bytes]:
-    """Yield chunks from a StreamReader; handle None stream."""
-    if stream is None:
-        return
-    while True:
-        chunk = await stream.read(4096)
-        if not chunk:
-            break
-        yield chunk
 
 
 class LocalSandbox:
@@ -61,8 +53,8 @@ class LocalSandbox:
         self,
         cmd: list[str],
         timeout_s: int,
-        env: dict[str, str],
-    ) -> LocalProcess:
+        env: Mapping[str, str],
+    ) -> ProcessHandle:
         """Run cmd inside the container via engine exec; stream output."""
         env_flags: list[str] = []
         for k, v in env.items():
@@ -151,7 +143,7 @@ class LocalProvider:
     def __init__(self) -> None:
         self._engine: Engine = detect_engine()
 
-    async def create(self, task: TaskSpec) -> LocalSandbox:
+    async def create(self, task: TaskSpec) -> SandboxHandle:
         """Start a detached container with PID1=sleep infinity."""
         container_name = f"aynilo_{task.task_id[:16]}_{uuid.uuid4().hex[:8]}"
         mounts = plan_mounts(list(task.inputs))

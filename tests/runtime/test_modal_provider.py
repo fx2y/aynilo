@@ -105,21 +105,8 @@ class TestModalEnvInjection:
 @pytest.mark.live
 @pytest.mark.modal
 @pytest.mark.anyio
-async def test_modal_create_exec_echo(skip_no_modal: None) -> None:
-    """Live: create Modal sandbox, exec echo, stream stdout, wait, terminate.
-
-    Note: asyncio-only; trio incompatible with Modal's gRPC event loop.
-    """
-    try:
-        import sniffio
-
-        backend = sniffio.current_async_library()
-    except sniffio.AsyncLibraryNotFoundError:
-        backend = "asyncio"
-
-    if backend != "asyncio":
-        pytest.skip(f"Modal asyncio-only, got {backend}")
-
+async def test_modal_create_exec_echo(skip_no_modal: None, require_asyncio: None) -> None:
+    """Live: create Modal sandbox, exec echo, stream stdout, wait, terminate (asyncio-only)."""
     from contracts.task import TaskSpec
     from runtime.providers.modal_provider import ModalProvider
 

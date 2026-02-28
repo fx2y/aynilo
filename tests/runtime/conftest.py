@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import AsyncIterator
+import tomllib
+from collections.abc import AsyncIterator, Mapping
+from pathlib import Path
 
 import pytest
 
@@ -24,16 +26,32 @@ def docker_engine() -> str:
     pytest.skip("No docker/podman engine found")
 
 
+def _modal_creds_available() -> bool:
+    """Detect Modal credentials from env vars or ~/.modal.toml active profile."""
+    if os.environ.get("MODAL_TOKEN_ID") or os.environ.get("MODAL_TOKEN_SECRET"):
+        return True
+    toml_path = Path.home() / ".modal.toml"
+    if not toml_path.exists():
+        return False
+    try:
+        with toml_path.open("rb") as f:
+            data = tomllib.load(f)
+        return any(
+            isinstance(profile, dict) and profile.get("active") and profile.get("token_id")
+            for profile in data.values()
+        )
+    except Exception:
+        return False
+
+
 @pytest.fixture(scope="session")
 def modal_available() -> bool:
-    """Return True if Modal creds are present; skip live tests if not."""
+    """Return True if Modal is installed and creds available (env or ~/.modal.toml)."""
     try:
         import modal  # noqa: F401
-
-        token = os.environ.get("MODAL_TOKEN_ID") or os.environ.get("MODAL_TOKEN_SECRET")
-        return bool(token)
     except ImportError:
         return False
+    return _modal_creds_available()
 
 
 @pytest.fixture
@@ -45,6 +63,17 @@ def skip_no_modal(modal_available: bool) -> None:
 @pytest.fixture
 def skip_no_docker(docker_engine: str) -> None:
     pass  # docker_engine already skips if absent
+
+
+@pytest.fixture
+def require_asyncio(anyio_backend: str) -> None:
+    """Skip test when running under a non-asyncio anyio backend.
+
+    Use as fixture dep on tests that shell out via asyncio.create_subprocess_exec
+    or use Modal gRPC (both asyncio-only).
+    """
+    if anyio_backend != "asyncio":
+        pytest.skip(f"asyncio backend required, got {anyio_backend}")
 
 
 # Factory fixture: provides a minimal TaskSpec for testing
@@ -101,7 +130,7 @@ class MockSandbox:
         self._process_kwargs = {"stdout": stdout, "stderr": stderr, "exit_code": exit_code}
         self.object_id = object_id
 
-    async def exec(self, cmd: list[str], timeout_s: int, env: dict[str, str]) -> MockProcess:
+    async def exec(self, cmd: list[str], timeout_s: int, env: Mapping[str, str]) -> MockProcess:
         return MockProcess(**self._process_kwargs)  # type: ignore[arg-type]
 
     async def terminate(self) -> None:

@@ -35,22 +35,8 @@ class TestEngineDetect:
 @pytest.mark.live
 @pytest.mark.docker
 @pytest.mark.anyio
-async def test_local_create_exec_echo(docker_engine: str) -> None:
-    """Live: create container, exec echo, wait, kill.
-
-    Note: asyncio backend only; trio cannot run asyncio.create_subprocess_exec.
-    """
-    # Parametrized test will run both asyncio and trio; skip trio gracefully
-    try:
-        import sniffio
-
-        backend = sniffio.current_async_library()
-    except sniffio.AsyncLibraryNotFoundError:
-        backend = "asyncio"
-
-    if backend != "asyncio":
-        pytest.skip(f"asyncio backend required, got {backend}")
-
+async def test_local_create_exec_echo(docker_engine: str, require_asyncio: None) -> None:
+    """Live: create container, exec echo, wait, kill (asyncio-only; trio skips)."""
     from contracts.task import TaskSpec
     from runtime.providers.local_provider import LocalProvider
 

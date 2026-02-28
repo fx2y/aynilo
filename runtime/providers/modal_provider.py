@@ -10,10 +10,11 @@ in environments without Modal creds/package installed.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
 from contracts.task import TaskSpec
+from runtime.abi import ProcessHandle, SandboxHandle
 
 
 class ModalProcess:
@@ -48,8 +49,8 @@ class ModalSandbox:
         self,
         cmd: list[str],
         timeout_s: int,
-        env: dict[str, str],
-    ) -> ModalProcess:
+        env: Mapping[str, str],
+    ) -> ProcessHandle:
         # Modal exec() has no native per-exec env; inject via POSIX `env` prefix.
         env_args = [f"{k}={v}" for k, v in sorted(env.items())]
         full_cmd = ["env", "--", *env_args, *cmd] if env_args else cmd
@@ -77,9 +78,9 @@ class ModalProvider:
 
     name: str = "modal"
 
-    async def create(self, task: TaskSpec) -> ModalSandbox:
+    async def create(self, task: TaskSpec) -> SandboxHandle:
         """Create a Modal Sandbox for task; requires an app context or lookup."""
-        import modal  # type: ignore[import-not-found]
+        import modal
 
         image = modal.Image.from_registry(task.image)
         # Lookup or create ephemeral app for sandbox (use async interface)

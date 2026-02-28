@@ -8,6 +8,7 @@ from __future__ import annotations
 import anyio
 import pytest
 
+from contracts.shared import RunStatus
 from contracts.task import TaskSpec
 from runtime.orchestrator import run_task
 from tests.runtime.conftest import MockProvider
@@ -33,5 +34,5 @@ async def test_10_concurrent_sandboxes_no_deadlock() -> None:
             tg.start_soon(one, i)
 
     assert len(results) == _N
-    assert all(r.status.value == "success" for r, _ in results)
+    assert all(r.status == RunStatus.SUCCESS for r, _ in results)
     assert all(len(t.steps) == 1 for _, t in results)
