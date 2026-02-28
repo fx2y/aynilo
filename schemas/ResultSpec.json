@@ -59,6 +59,11 @@
       "default": "",
       "title": "Trace Id",
       "type": "string"
+    },
+    "verdict": {
+      "additionalProperties": true,
+      "title": "Verdict",
+      "type": "object"
     }
   },
   "required": [

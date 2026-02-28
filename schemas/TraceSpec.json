@@ -9,6 +9,19 @@
           "title": "Action",
           "type": "object"
         },
+        "judge": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Judge"
+        },
         "reward": {
           "default": 0.0,
           "title": "Reward",

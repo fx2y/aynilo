@@ -21,6 +21,7 @@ class Step(Model):
     stdout: str = ""
     stderr: str = ""
     reward: float = 0.0
+    judge: dict[str, Any] | None = None  # judge verdict payload (C3 additive)
 
 
 class TraceSpec(Versioned):

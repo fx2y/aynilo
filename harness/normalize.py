@@ -27,6 +27,7 @@ def trace_row_from_event(
         "tool": event.get("tool"),
         "out_ref": event.get("out_ref"),
         "reward": event.get("reward"),
+        "judge": event.get("judge"),  # C3 additive: judge verdict payload
     }
 
 
@@ -50,3 +51,23 @@ def normalize_harbor_run(
         )
         for i, ev in enumerate(raw_events)
     ]
+
+
+def attach_verdict(
+    row: dict[str, Any],
+    verdict: dict[str, Any],
+) -> dict[str, Any]:
+    """Return a new trace row with the judge verdict attached.
+
+    Pure: does not mutate the input row; preserves all existing fields.
+    RunStatus semantics untouched — verdict is a separate payload.
+    """
+    return {**row, "judge": verdict}
+
+
+def normalize_verdict(verdict_dump: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a JudgeVerdict.model_dump() to a stable row-storable shape.
+
+    Strips None values for compactness; caller controls what is stored.
+    """
+    return {k: v for k, v in verdict_dump.items() if v is not None}

@@ -1,0 +1,5 @@
+{"id":"s1","prompt":"Does 2+2=4?","answer":"Yes, 2+2=4.","expected_score":1.0}
+{"id":"s2","prompt":"Is the sky green?","answer":"No, the sky is blue.","expected_score":1.0}
+{"id":"s3","prompt":"What is the capital of France?","answer":"Paris","expected_score":1.0}
+{"id":"s4","prompt":"Is 7 a prime number?","answer":"Yes, 7 is prime.","expected_score":1.0}
+{"id":"s5","prompt":"Does the sun orbit the Earth?","answer":"No, Earth orbits the Sun.","expected_score":1.0}
