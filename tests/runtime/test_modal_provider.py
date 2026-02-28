@@ -27,9 +27,118 @@ class TestModalProviderShape:
         assert sbx.object_id is None
 
 
+class TestModalEnvInjection:
+    """Validate env vars are passed via POSIX `env` prefix in Modal exec."""
+
+    @pytest.mark.anyio
+    async def test_exec_injects_env_as_prefix(self) -> None:
+        """ModalSandbox.exec must prepend env KEY=VAL args when env is non-empty."""
+        from runtime.providers.modal_provider import ModalProcess, ModalSandbox
+
+        captured: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+        class _FakeProc:
+            stdout: object = None
+            stderr: object = None
+
+            async def wait(self) -> int:
+                return 0
+
+        class _FakeSbx:
+            object_id = "fake-id"
+
+            class _exec:
+                @staticmethod
+                async def aio(*args: object, **kwargs: object) -> _FakeProc:
+                    captured.append((args, kwargs))
+                    return _FakeProc()  # type: ignore[return-value]
+
+            exec = _exec()  # type: ignore[assignment]
+
+        sbx = ModalSandbox(_FakeSbx())  # type: ignore[arg-type]
+        env = {"RUN_ID": "r1", "SEED": "0"}
+        proc = await sbx.exec(["echo", "hello"], timeout_s=10, env=env)
+
+        assert isinstance(proc, ModalProcess)
+        assert len(captured) == 1
+        args, kwargs = captured[0]
+        # First arg must be "env", second "--", then K=V pairs, then original cmd
+        assert args[0] == "env"
+        assert args[1] == "--"
+        assert "RUN_ID=r1" in args
+        assert "SEED=0" in args
+        assert args[-2] == "echo"
+        assert args[-1] == "hello"
+        assert kwargs.get("timeout") == 10
+
+    @pytest.mark.anyio
+    async def test_exec_no_env_prefix_when_empty(self) -> None:
+        """ModalSandbox.exec must not prepend env prefix when env dict is empty."""
+        from runtime.providers.modal_provider import ModalSandbox
+
+        captured: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+        class _FakeProc:
+            stdout: object = None
+            stderr: object = None
+
+        class _FakeSbx:
+            object_id = "fake-id"
+
+            class _exec:
+                @staticmethod
+                async def aio(*args: object, **kwargs: object) -> _FakeProc:
+                    captured.append((args, kwargs))
+                    return _FakeProc()  # type: ignore[return-value]
+
+            exec = _exec()  # type: ignore[assignment]
+
+        sbx = ModalSandbox(_FakeSbx())  # type: ignore[arg-type]
+        await sbx.exec(["echo", "hi"], timeout_s=5, env={})
+
+        args, _ = captured[0]
+        # No env prefix: first arg should be "echo"
+        assert args[0] == "echo"
+        assert args[1] == "hi"
+
+
 @pytest.mark.live
 @pytest.mark.modal
 @pytest.mark.anyio
 async def test_modal_create_exec_echo(skip_no_modal: None) -> None:
-    """Live: create Modal sandbox, exec echo, stream stdout, wait, terminate."""
-    pytest.skip("Requires live Modal credentials; run manually")
+    """Live: create Modal sandbox, exec echo, stream stdout, wait, terminate.
+
+    Note: asyncio-only; trio incompatible with Modal's gRPC event loop.
+    """
+    try:
+        import sniffio
+
+        backend = sniffio.current_async_library()
+    except sniffio.AsyncLibraryNotFoundError:
+        backend = "asyncio"
+
+    if backend != "asyncio":
+        pytest.skip(f"Modal asyncio-only, got {backend}")
+
+    from contracts.task import TaskSpec
+    from runtime.providers.modal_provider import ModalProvider
+
+    provider = ModalProvider()
+    task = TaskSpec(
+        name="modal-echo",
+        version="0.1.0",
+        image="docker.io/library/busybox@sha256:b3255e7dfbcd10cb367af0d409747d511aeb66dfac98cf30e97e87e4207dd76f",
+        cmd=["echo", "hello"],
+        timeout_s=60,
+    )
+
+    sbx = await provider.create(task)
+    proc = await sbx.exec(["echo", "hello"], timeout_s=10, env={})
+    out: list[bytes] = []
+    async for chunk in proc.stdout:
+        out.append(chunk)
+    code = await proc.wait()
+    await sbx.terminate()
+
+    assert code == 0
+    assert b"hello" in b"".join(out)

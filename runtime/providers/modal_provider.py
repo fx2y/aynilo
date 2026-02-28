@@ -50,7 +50,10 @@ class ModalSandbox:
         timeout_s: int,
         env: dict[str, str],
     ) -> ModalProcess:
-        proc = await self._sbx.exec.aio(*cmd, timeout=timeout_s)
+        # Modal exec() has no native per-exec env; inject via POSIX `env` prefix.
+        env_args = [f"{k}={v}" for k, v in sorted(env.items())]
+        full_cmd = ["env", "--", *env_args, *cmd] if env_args else cmd
+        proc = await self._sbx.exec.aio(*full_cmd, timeout=timeout_s)
         return ModalProcess(proc)
 
     async def terminate(self) -> None:
@@ -75,13 +78,15 @@ class ModalProvider:
     name: str = "modal"
 
     async def create(self, task: TaskSpec) -> ModalSandbox:
-        """Create a Modal Sandbox for task; tag with task_id for debugging."""
+        """Create a Modal Sandbox for task; requires an app context or lookup."""
         import modal  # type: ignore[import-not-found]
 
         image = modal.Image.from_registry(task.image)
+        # Lookup or create ephemeral app for sandbox (use async interface)
+        app = await modal.App.lookup.aio("aynilo-sandbox", create_if_missing=True)
         sbx = await modal.Sandbox.create.aio(
             image=image,
             name=f"aynilo-{task.task_id[:16]}",
-            tags={"task_id": task.task_id, "provider": "modal"},
+            app=app,
         )
         return ModalSandbox(sbx)

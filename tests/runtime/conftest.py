@@ -31,7 +31,7 @@ def modal_available() -> bool:
         import modal  # noqa: F401
 
         token = os.environ.get("MODAL_TOKEN_ID") or os.environ.get("MODAL_TOKEN_SECRET")
-        return token
+        return bool(token)
     except ImportError:
         return False
 

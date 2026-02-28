@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from typing import Protocol, runtime_checkable
 
 from contracts.task import TaskSpec
@@ -30,7 +30,7 @@ class SandboxHandle(Protocol):
 
     object_id: str | None  # provider-specific ID for operator debugging
 
-    async def exec(self, cmd: list[str], timeout_s: int, env: dict[str, str]) -> ProcessHandle:
+    async def exec(self, cmd: list[str], timeout_s: int, env: Mapping[str, str]) -> ProcessHandle:
         """Run cmd inside the sandbox; return a handle to the running process."""
         ...
 
