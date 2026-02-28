@@ -14,7 +14,6 @@ from judge.reasons import normalize_reason
 from judge.types import JudgeReason, JudgeVerdict
 
 _DEFAULT_TIMEOUT = 300
-_PYTEST_CMD = ["python", "-m", "pytest", "-q", "--maxfail=1"]
 _PYTEST_JUNIT_CMD = [
     "python",
     "-m",

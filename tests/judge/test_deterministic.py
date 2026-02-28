@@ -7,7 +7,7 @@ from pathlib import Path
 from judge.deterministic import DeterministicJudge
 from judge.types import JudgeReason
 
-FIXTURES = Path(__file__).parent.parent / "fixtures" / "tasks"
+FIXTURES = Path(__file__).parent.parent / "fixtures" / "judge"
 
 
 class TestDeterministicJudge:
@@ -75,6 +75,20 @@ class TestDeterministicJudge:
         run_tests.chmod(0o755)
         DeterministicJudge().run(tmp_path, artifacts_dir=arts)
         assert arts.exists()
+
+    def test_committed_pass_fixture(self) -> None:
+        """Committed pass fixture (tests/fixtures/judge/pass_task) always passes."""
+        verdict = DeterministicJudge().run(FIXTURES / "pass_task")
+        assert verdict.passed is True
+        assert verdict.score == 1.0
+        assert verdict.reason == JudgeReason.PASS
+
+    def test_committed_fail_fixture(self) -> None:
+        """Committed fail fixture (tests/fixtures/judge/fail_task) always fails."""
+        verdict = DeterministicJudge().run(FIXTURES / "fail_task")
+        assert verdict.passed is False
+        assert verdict.score == 0.0
+        assert verdict.reason == JudgeReason.TEST_FAIL
 
     def test_env_error_on_bad_cmd(self, tmp_path: Path) -> None:
         """OSError from missing interpreter → ENV_ERROR."""

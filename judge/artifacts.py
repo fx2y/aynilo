@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import shlex
 from pathlib import Path
-from typing import Any
 
 
 def tail_log(path: Path, n: int = 200) -> str:
@@ -50,14 +49,14 @@ def collect_judge_artifacts(
     stderr: str = "",
     cmd: list[str] | None = None,
     env: dict[str, str] | None = None,
-) -> dict[str, Any]:
+) -> dict[str, str]:
     """Collect triage artifacts for a non-pass verdict.
 
     Returns a dict of artifact refs (name -> sha256 digest or local path).
     Always produces stdout_tail/stderr_tail; adds junit_ref if junit.xml present.
     """
     artifacts_dir.mkdir(parents=True, exist_ok=True)
-    refs: dict[str, Any] = {}
+    refs: dict[str, str] = {}
 
     # Tail logs from in-memory strings (primary path for subprocess output).
     for name, content in (("stdout_tail", stdout), ("stderr_tail", stderr)):
