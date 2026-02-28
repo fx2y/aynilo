@@ -78,8 +78,7 @@ async def run_task(
     err_bytes = b""
 
     sbx = await provider.create(task)
-    # Update builder with sandbox id
-    builder._meta = builder._meta.model_copy(update={"sandbox_id": sbx.object_id})
+    builder.set_sandbox_id(sbx.object_id)
     try:
         proc = await sbx.exec(list(task.cmd), task.timeout_s, exec_env)
         try:

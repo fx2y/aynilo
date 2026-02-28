@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from collections.abc import AsyncIterator
 
 import pytest
 
@@ -59,3 +60,69 @@ def echo_task() -> object:
         cmd=["echo", "ok"],
         timeout_s=30,
     )
+
+
+# ---------------------------------------------------------------------------
+# Shared mock sandbox / process / provider — reuse across unit tests
+# ---------------------------------------------------------------------------
+
+
+class MockProcess:
+    """Minimal ProcessHandle mock; configurable stdout/stderr/exit_code."""
+
+    def __init__(self, stdout: bytes = b"ok\n", stderr: bytes = b"", exit_code: int = 0) -> None:
+        self._out = stdout
+        self._err = stderr
+        self._code = exit_code
+        self.stdout: AsyncIterator[bytes] = self._gen(stdout)
+        self.stderr: AsyncIterator[bytes] = self._gen(stderr)
+
+    @staticmethod
+    async def _gen(data: bytes) -> AsyncIterator[bytes]:  # type: ignore[misc]
+        yield data
+
+    async def wait(self) -> int:
+        return self._code
+
+    async def poll(self) -> int | None:
+        return self._code
+
+
+class MockSandbox:
+    """Minimal SandboxHandle mock; delegates to MockProcess."""
+
+    def __init__(
+        self,
+        stdout: bytes = b"ok\n",
+        stderr: bytes = b"",
+        exit_code: int = 0,
+        object_id: str | None = "mock-sandbox-id",
+    ) -> None:
+        self._process_kwargs = {"stdout": stdout, "stderr": stderr, "exit_code": exit_code}
+        self.object_id = object_id
+
+    async def exec(self, cmd: list[str], timeout_s: int, env: dict[str, str]) -> MockProcess:
+        return MockProcess(**self._process_kwargs)  # type: ignore[arg-type]
+
+    async def terminate(self) -> None:
+        pass
+
+    async def copy_out(self, src: str, dst: str) -> None:
+        pass
+
+    async def wait(self) -> int:
+        return self._process_kwargs["exit_code"]  # type: ignore[return-value]
+
+    async def poll(self) -> int | None:
+        return self._process_kwargs["exit_code"]  # type: ignore[return-value]
+
+
+class MockProvider:
+    """Minimal SandboxProvider mock; creates MockSandbox instances."""
+
+    def __init__(self, name: str = "mock", **sandbox_kwargs: object) -> None:
+        self.name = name
+        self._sandbox_kwargs = sandbox_kwargs
+
+    async def create(self, task: object) -> MockSandbox:
+        return MockSandbox(**self._sandbox_kwargs)  # type: ignore[arg-type]

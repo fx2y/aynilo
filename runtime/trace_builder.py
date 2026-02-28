@@ -42,6 +42,15 @@ class TraceBuilder:
             )
         )
 
+    def set_sandbox_id(self, sandbox_id: str | None) -> None:
+        """Attach provider-specific sandbox ID after creation."""
+        self._meta = TraceMeta(
+            provider=self._meta.provider,
+            sandbox_id=sandbox_id,
+            run_id=self._meta.run_id,
+            extra=dict(self._meta.extra),
+        )
+
     def set_cost(self, **kwargs: float) -> None:
         self._cost.update(kwargs)
 

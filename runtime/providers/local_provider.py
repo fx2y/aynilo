@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from asyncio import subprocess as asproc
+from collections.abc import AsyncIterator
 
 from contracts.shared import MountSpec
 from contracts.task import TaskSpec
@@ -46,10 +47,6 @@ async def _stream_reader(
         if not chunk:
             break
         yield chunk
-
-
-# Re-export the type alias for type checkers
-from collections.abc import AsyncIterator  # noqa: E402
 
 
 class LocalSandbox:

@@ -36,15 +36,26 @@ class TestEngineDetect:
 @pytest.mark.docker
 @pytest.mark.anyio
 async def test_local_create_exec_echo(docker_engine: str) -> None:
-    """Live: create container, exec echo, wait, kill."""
+    """Live: create container, exec echo, wait, kill.
+
+    Note: asyncio backend only; trio cannot run asyncio.create_subprocess_exec.
+    """
+    # Parametrized test will run both asyncio and trio; skip trio gracefully
+    try:
+        import sniffio
+
+        backend = sniffio.current_async_library()
+    except sniffio.AsyncLibraryNotFoundError:
+        backend = "asyncio"
+
+    if backend != "asyncio":
+        pytest.skip(f"asyncio backend required, got {backend}")
 
     from contracts.task import TaskSpec
     from runtime.providers.local_provider import LocalProvider
 
-    # Use a real digest-pinned busybox image
-    # Note: tests requiring a real digest must be skipped in environments without pull access
-    image = "docker.io/library/busybox@sha256:" + "a" * 64
-    pytest.skip("Requires real image pull; run manually with valid digest")
+    # Digest-pinned busybox image (verified available on system)
+    image = "docker.io/library/busybox@sha256:b3255e7dfbcd10cb367af0d409747d511aeb66dfac98cf30e97e87e4207dd76f"
 
     provider = LocalProvider()
     task = TaskSpec(name="echo-live", version="0.1.0", image=image, cmd=["echo", "hello"])
