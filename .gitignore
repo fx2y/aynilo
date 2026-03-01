@@ -11,14 +11,55 @@ spec-0/*
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
+*.so
+*.egg
 *.egg-info/
 dist/
 build/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+.tox/
+*.egg/
 
+# IDE + editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.editorconfig
+.env.local
+.env.*.local
+
+# Coverage + testing
+.coverage
+.coverage.*
+htmlcov/
+.hypothesis/
+
+# temp + working dirs
 .tmp/
+tmp/
+temp/
+
 # Local runtime and test artifacts
 /runs/
 /artifacts/
+/jobs/
+/tasks/
+/models/
+.cache/
+
+# Environment-specific
+*.log
+*.pid
+*.sock
+
+# Session/workspace state
+.copilot/
+copilot-session/
+.session-state/
+plan.md

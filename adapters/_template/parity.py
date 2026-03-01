@@ -30,31 +30,60 @@ class ParityParseError(ValueError):
 
 
 def _tb_resolved_rate(tasks_path: Path, seed: int) -> float:
-    """Run `tb run --agent oracle --seed <seed>`; return fraction resolved.
+    """Run `tb run --agent oracle`; return resolved rate from run_metadata.json.
 
-    Raises ParityParseError if tb is unavailable or output format is unexpected (C2.W5.T4).
+    `seed` labels the experiment run (for ParityReport); tb 0.2.18 has no --seed flag.
+    Raises ParityParseError if tb is unavailable or output cannot be parsed (C2.W5.T4).
     """
-    proc = subprocess.run(
-        ["tb", "run", "--dataset-path", str(tasks_path), "--agent", "oracle", f"--seed={seed}"],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    import tempfile
+    import uuid as _uuid
+
+    run_id = f"parity-s{seed}-{_uuid.uuid4().hex[:8]}"
+    with tempfile.TemporaryDirectory() as tmp_out:
+        proc = subprocess.run(
+            [
+                "tb",
+                "run",
+                "--dataset-path",
+                str(tasks_path),
+                "--agent",
+                "oracle",
+                "--run-id",
+                run_id,
+                "--output-path",
+                tmp_out,
+            ],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        # Primary: parse run_metadata.json accuracy (structured, stable)
+        meta_path = Path(tmp_out) / run_id / "run_metadata.json"
+        if meta_path.exists():
+            try:
+                data = json.loads(meta_path.read_text())
+                acc = data.get("accuracy")
+                if acc is not None:
+                    return float(acc)
+            except (json.JSONDecodeError, ValueError, TypeError):
+                pass
+
     if proc.returncode != 0 and not proc.stdout:
         raise ParityParseError(
             f"tb run failed (exit {proc.returncode}); stderr: {proc.stderr[:500]!r}"
         )
-    # Parse stdout for "resolved: X/Y" pattern emitted by tb run
+    # Fallback: parse stdout for "Accuracy: X.XX%" pattern from tb console output
     for line in proc.stdout.splitlines():
-        if "resolved:" in line.lower():
-            parts = line.split(":")[-1].strip().split("/")
-            if len(parts) == 2 and all(p.strip().isdigit() for p in parts):
-                n, d = int(parts[0].strip()), int(parts[1].strip())
-                if d == 0:
-                    raise ParityParseError(f"tb reported 0 total tasks for seed {seed}")
-                return n / d
+        line_lower = line.lower()
+        if "accuracy:" in line_lower:
+            after = line.split(":", 1)[-1].strip().rstrip("%").replace(",", ".")
+            try:
+                val = float(after)
+                return val / 100.0 if val > 1.0 else val
+            except ValueError:
+                pass
     raise ParityParseError(
-        f"tb output missing 'resolved: X/Y' for seed {seed}; got: {proc.stdout[:500]!r}"
+        f"tb output missing resolved rate for seed {seed}; stdout: {proc.stdout[:500]!r}"
     )
 
 

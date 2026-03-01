@@ -37,7 +37,7 @@ class HarborRunner:
         *,
         agent: str,
         model: str,
-        seed: int = 0,
+        seed: int = 0,  # stored in run meta; harbor 0.1.45 has no --seed flag
         max_tasks: int = 0,
         concurrency: int = 1,
         extra: Sequence[str] = (),
@@ -51,13 +51,11 @@ class HarborRunner:
             agent,
             "--model",
             model,
-            "--seed",
-            str(seed),
-            "--concurrency",
+            "--n-concurrent",
             str(concurrency),
         ]
         if max_tasks > 0:
-            argv += ["--max-tasks", str(max_tasks)]
+            argv += ["--n-tasks", str(max_tasks)]
         argv += list(extra)
         return argv
 

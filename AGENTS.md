@@ -1,12 +1,11 @@
 # Aynilo Agent Codex
 
-Ultra-terse, ultra-opinionated directives for compounding quality across unknown iterations.
-Read `.codex/rules/*` before touching code.
+**Goal**: Compounding quality via ultra-terse, ultra-opinionated directives across unknown iterations.
+**Mandate**: Read `.codex/rules/*` BEFORE touching any code.
 
 ## Core Tenets
-1. **Purity**: `contracts/` is pure Python. Zero infra deps.
-2. **Determinism**: Frozen Pydantic models. Content-addressed IDs (CIDs). Immutability over tags (`sha256` only, no `:latest`).
-3. **Totality**: `run_task` is total over infra faults. Returns `ERROR` + stderr. Never throw.
-4. **Protocols**: `SandboxProvider` ABI is `typing.Protocol`.
-5. **Shared State**: `/work` is the universal container working dir.
-6. **Tooling**: `make ci` is the single gate. `uv sync --locked` is truth. Goldens (`schemas/`, `examples/`) are committed.
+1. **Purity**: Contracts are pure, frozen Pydantic models mapping cleanly to JSON. Zero infra dependencies.
+2. **Determinism**: Content-addressed IDs (CIDs) via SHA256. Exact inputs yield exact outputs. Tests are hermetic.
+3. **Totality**: Infrastructure is fallible; our functions are not. Never throw on execution faults; return normalized error structures.
+4. **Protocols**: Boundaries are strictly defined by `@runtime_checkable Protocol` types.
+5. **Truth**: `uv sync --locked` and `make ci` dictate reality. Goldens (`schemas/`, `examples/`) are committed and auto-regenerated.
