@@ -1,0 +1,38 @@
+# Unified RL training config: model + deployment + orchestrator + env bridge.
+# Single SSOT for all knobs; override via experiments/c5/overrides/*.toml.
+# C5.W1.T1
+
+[model]
+id = "primeintellect/aynilo-base"
+revision = "main"
+
+[deployment]
+provider = "local"       # local | modal
+tensor_parallel_size = 1
+max_model_len = 4096
+
+[orchestrator]
+n_episodes = 64
+batch_size = 8
+concurrency = 4
+max_turns = 8
+max_tokens = 512
+timeout_s = 60
+
+[orchestrator.env]
+id = "primeintellect/aynilo-bridge"
+
+[parser]
+reward_key = "reward"
+done_reason_key = "done_reason"
+max_tokens_override = 0  # 0 = use orchestrator.max_tokens
+
+[training]
+lr = 2e-6
+clip_ratio = 0.2
+kl_coef = 0.01
+n_epochs = 1
+
+[sentinel]
+set_id = "aynilo-sentinel-v1"
+n_samples = 20

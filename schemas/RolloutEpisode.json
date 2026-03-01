@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "RolloutStep": {
+      "additionalProperties": false,
+      "description": "Single env step: obs/act/reward/done/info.",
+      "properties": {
+        "act": {
+          "additionalProperties": true,
+          "title": "Act",
+          "type": "object"
+        },
+        "done": {
+          "default": false,
+          "title": "Done",
+          "type": "boolean"
+        },
+        "done_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "ok",
+                "max_turns",
+                "max_tokens",
+                "timeout",
+                "error"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Done Reason"
+        },
+        "info": {
+          "additionalProperties": true,
+          "title": "Info",
+          "type": "object"
+        },
+        "obs": {
+          "additionalProperties": true,
+          "title": "Obs",
+          "type": "object"
+        },
+        "reward": {
+          "default": 0.0,
+          "title": "Reward",
+          "type": "number"
+        },
+        "t": {
+          "title": "T",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "t"
+      ],
+      "title": "RolloutStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Complete rollout episode; branches as separate episodes with parent pointer.",
+  "properties": {
+    "done_reason": {
+      "anyOf": [
+        {
+          "enum": [
+            "ok",
+            "max_turns",
+            "max_tokens",
+            "timeout",
+            "error"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Done Reason"
+    },
+    "episode_id": {
+      "default": "",
+      "title": "Episode Id",
+      "type": "string"
+    },
+    "ex_id": {
+      "title": "Ex Id",
+      "type": "string"
+    },
+    "final_reward": {
+      "default": 0.0,
+      "title": "Final Reward",
+      "type": "number"
+    },
+    "info": {
+      "additionalProperties": true,
+      "title": "Info",
+      "type": "object"
+    },
+    "parent_episode_id": {
+      "default": "",
+      "title": "Parent Episode Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1",
+      "default": "0.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/RolloutStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ex_id"
+  ],
+  "title": "RolloutEpisode",
+  "type": "object"
+}

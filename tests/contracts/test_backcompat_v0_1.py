@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from contracts.judge import JudgeSpec
 from contracts.result import ResultSpec
+from contracts.rollout import RolloutEpisode
 from contracts.run import RunSpec
 from contracts.task import TaskSpec
 from contracts.taskset import TaskSetSpec
@@ -24,6 +25,7 @@ _SPECS: list[tuple[str, type[BaseModel]]] = [
     ("taskset", TaskSetSpec),
     ("trace", TraceSpec),
     ("result", ResultSpec),
+    ("rollout", RolloutEpisode),
 ]
 
 

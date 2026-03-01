@@ -1,0 +1,48 @@
+{
+  "done_reason": "ok",
+  "episode_id": "",
+  "ex_id": "ex_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "final_reward": 1.0,
+  "info": {
+    "total_tokens_in": 128,
+    "total_tokens_out": 32
+  },
+  "parent_episode_id": "",
+  "schema_version": "0.1",
+  "steps": [
+    {
+      "act": {
+        "cmd": [
+          "run-tests.sh"
+        ]
+      },
+      "done": false,
+      "done_reason": null,
+      "info": {
+        "latency_s": 1.2,
+        "tokens_in": 128,
+        "tokens_out": 32
+      },
+      "obs": {
+        "prompt": "solve x+1=3"
+      },
+      "reward": 0.0,
+      "t": 0
+    },
+    {
+      "act": {},
+      "done": true,
+      "done_reason": "ok",
+      "info": {
+        "latency_s": 0.0,
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      "obs": {
+        "stdout": "PASSED\n"
+      },
+      "reward": 1.0,
+      "t": 1
+    }
+  ]
+}

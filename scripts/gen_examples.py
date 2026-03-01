@@ -7,6 +7,7 @@ from pathlib import Path
 
 from contracts.judge import JudgeMode, JudgeSpec
 from contracts.result import ResultSpec
+from contracts.rollout import RolloutEpisode, RolloutStep
 from contracts.run import RunSpec
 from contracts.shared import ArtifactRef, BudgetSpec, ResourceSpec, RunStatus
 from contracts.task import TaskSpec
@@ -64,6 +65,31 @@ def _build_fixtures() -> list[tuple[str, object]]:
         params=TaskSetParams(seeds=[0], max_tasks=20, concurrency=32),
         budgets=BudgetSpec(max_steps=200),
     )
+    rollout = RolloutEpisode(
+        ex_id="ex_" + "b" * 60,
+        steps=[
+            RolloutStep(
+                t=0,
+                obs={"prompt": "solve x+1=3"},
+                act={"cmd": ["run-tests.sh"]},
+                reward=0.0,
+                done=False,
+                info={"tokens_in": 128, "tokens_out": 32, "latency_s": 1.2},
+            ),
+            RolloutStep(
+                t=1,
+                obs={"stdout": "PASSED\n"},
+                act={},
+                reward=1.0,
+                done=True,
+                done_reason="ok",
+                info={"tokens_in": 0, "tokens_out": 0, "latency_s": 0.0},
+            ),
+        ],
+        final_reward=1.0,
+        done_reason="ok",
+        info={"total_tokens_in": 128, "total_tokens_out": 32},
+    )
     return [
         ("task", task),
         ("run", run),
@@ -71,6 +97,7 @@ def _build_fixtures() -> list[tuple[str, object]]:
         ("taskset", taskset),
         ("trace", trace),
         ("result", result),
+        ("rollout", rollout),
     ]
 
 
