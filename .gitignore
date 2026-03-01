@@ -19,3 +19,6 @@ build/
 .pytest_cache/
 
 .tmp/
+# Local runtime and test artifacts
+/runs/
+/artifacts/
