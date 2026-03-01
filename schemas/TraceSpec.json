@@ -9,6 +9,21 @@
           "title": "Action",
           "type": "object"
         },
+        "done": {
+          "default": false,
+          "title": "Done",
+          "type": "boolean"
+        },
+        "done_reason": {
+          "default": "",
+          "title": "Done Reason",
+          "type": "string"
+        },
+        "info": {
+          "additionalProperties": true,
+          "title": "Info",
+          "type": "object"
+        },
         "judge": {
           "anyOf": [
             {
@@ -26,6 +41,11 @@
           "default": 0.0,
           "title": "Latency S",
           "type": "number"
+        },
+        "obs": {
+          "additionalProperties": true,
+          "title": "Obs",
+          "type": "object"
         },
         "reward": {
           "default": 0.0,

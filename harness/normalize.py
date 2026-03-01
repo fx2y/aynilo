@@ -34,6 +34,11 @@ def trace_row_from_event(
         "out_ref": event.get("out_ref"),
         "reward": event.get("reward"),
         "judge": event.get("judge"),  # C3 additive: judge verdict payload
+        # C4.K5: observable state — reward must not depend on hidden state.
+        "obs": event.get("obs", {}),
+        "done": bool(event.get("done", False)),
+        "done_reason": event.get("done_reason", ""),
+        "info": event.get("info", {}),
         "raw": event,  # C2.W3.T5: full event preserved; zero-drop
     }
 

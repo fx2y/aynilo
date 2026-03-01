@@ -75,7 +75,26 @@ judge:
 YAML
 ```
 
-## Optional: Harbor CLI
+## C5 Training (prime-rl)
+
+```bash
+# Bootstrap workspace (installs deps, optional wandb/hf auth, validates rl.toml)
+bash jobs/bootstrap_c5.sh
+
+# Training config: experiments/c5/rl.toml (single SSOT for all knobs)
+# Validate env id policy before launching RL job:
+uv run python -c "
+import tomllib, pathlib
+from experiments.config_validate import validate_rl_config
+cfg = tomllib.loads(pathlib.Path('experiments/c5/rl.toml').read_text())
+validate_rl_config(cfg)
+print('env id OK:', cfg['orchestrator']['env']['id'])
+"
+```
+
+See `docs/runbook_c5.md` for full training, eval, gate, and scale procedures.
+
+
 
 For integration tests with actual Harbor runs:
 - Install `harbor` and `tb` CLIs on PATH

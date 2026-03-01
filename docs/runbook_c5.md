@@ -1,5 +1,35 @@
 # C5 Runbook: Scale Training + Ruthless Gating
 
+## Bootstrap (C5.W1.T4)
+
+```bash
+# Clone, sync deps, optional auth, smoke-validate rl.toml
+bash jobs/bootstrap_c5.sh
+# Dev mode (skip auth):
+bash jobs/bootstrap_c5.sh --dry-run
+```
+
+Auth hooks (no-op when creds absent):
+- `WANDB_API_KEY`: enables `wandb login`
+- `HF_TOKEN`: enables `huggingface-cli login`
+
+## Gate (C5.K4 — single gate path)
+
+```bash
+# Local: mirror CI gate on same inputs
+make gate-local NEW=eval_reports/<run>/<step>.json BASE=eval_reports/<run>/base.json
+# CI: same target via GitHub Actions gate job
+make gate NEW=<new> BASE=<base>
+```
+
+**One gate path.** Do NOT create shadow scripts outside Makefile/ci.yml.
+
+## Advantage health (C5.W2.T5)
+
+`EvalReport.advantage_ratio` = fraction of steps with non-zero advantage.
+`-1.0` = unknown/unavailable (training not instrumented).
+Gate surfaces `advantage_ratio < 0.1` as early-warning for sparse-reward collapse.
+
 ## Hard constraints (C5.K1: No custom trainer)
 
 - **prime-rl is the training runtime of record.** Local code MUST NOT implement a training loop, orchestrator, or inference engine.

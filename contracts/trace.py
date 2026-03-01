@@ -26,6 +26,11 @@ class Step(Model):
     tokens_in: float = 0.0
     tokens_out: float = 0.0
     latency_s: float = 0.0
+    # Observable state (C4.K5): all visible; reward cannot depend on hidden state.
+    obs: dict[str, Any] = Field(default_factory=dict)
+    done: bool = False
+    done_reason: str = ""
+    info: dict[str, Any] = Field(default_factory=dict)
 
 
 class TraceSpec(Versioned):

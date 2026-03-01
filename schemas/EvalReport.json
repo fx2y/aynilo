@@ -2,6 +2,11 @@
   "additionalProperties": false,
   "description": "Eval report: score + economics + provenance hashes.",
   "properties": {
+    "advantage_ratio": {
+      "default": -1.0,
+      "title": "Advantage Ratio",
+      "type": "number"
+    },
     "config_hash": {
       "default": "",
       "title": "Config Hash",

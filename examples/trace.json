@@ -22,8 +22,12 @@
         ],
         "type": "cmd"
       },
+      "done": false,
+      "done_reason": "",
+      "info": {},
       "judge": null,
       "latency_s": 0.0,
+      "obs": {},
       "reward": 0.0,
       "state_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "stderr": "",
@@ -34,5 +38,5 @@
       "tool": null
     }
   ],
-  "trace_id": "4f41b8067c4d37762b96412f05ac195731965b22c6f67f23ff89a3e4cec21c8c"
+  "trace_id": "142388bf88dd252270dc4b493d870e70d93987c8eed3c1f2c39760be25f664fb"
 }

@@ -20,6 +20,23 @@ import sys
 from pathlib import Path
 
 
+def compute_economics(
+    score: float,
+    cost_usd: float,
+    latency_s: float,
+) -> tuple[float, float]:
+    """Compute (score_per_dollar, score_per_sec); safe denominators (never div-by-zero).
+
+    Centralized formula: C5.W2.T3. Callers must not duplicate this logic.
+    0.0 cost_usd or latency_s → 0.0 returned (sentinel: "not measured").
+    score_per_dollar = score / cost_usd  if cost_usd  > 0 else 0.0
+    score_per_sec    = score / latency_s if latency_s > 0 else 0.0
+    """
+    spd = score / cost_usd if cost_usd > 0 else 0.0
+    sps = score / latency_s if latency_s > 0 else 0.0
+    return round(spd, 6), round(sps, 6)
+
+
 def _load(path: Path) -> dict:
     try:
         data: dict = json.loads(path.read_text())
