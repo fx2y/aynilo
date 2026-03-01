@@ -63,3 +63,34 @@ temp/
 copilot-session/
 .session-state/
 plan.md
+
+# Node.js / npm / pnpm
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+.pnpm-store/
+pnpm-debug.log*
+
+# Next.js
+.next/
+out/
+*.swp
+*.swo
+
+# Node test/coverage
+coverage/
+.nyc_output/
+*.lcov
+
+# IDE extensions + workspace settings
+.vscode/settings.json
+.vscode/extensions.json
+.idea/
+
+# Build artifacts (JS/TS)
+dist/
+build/
+*.tsbuildinfo
+
+**/node_modules/

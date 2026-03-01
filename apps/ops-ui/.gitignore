@@ -1,0 +1,35 @@
+# Next.js
+.next/
+out/
+build/
+.vercel
+
+# Testing
+coverage/
+.nyc_output/
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Lockfiles (in monorepo, use root pnpm-lock.yaml)
+# Uncomment if this app manages its own lockfile:
+# pnpm-lock.yaml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build outputs
+*.tsbuildinfo
