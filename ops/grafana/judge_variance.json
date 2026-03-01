@@ -1,0 +1,50 @@
+{
+  "uid": "judge_variance",
+  "title": "Ops UI — Judge Variance",
+  "schemaVersion": 36,
+  "version": 1,
+  "refresh": "5m",
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "histogram",
+      "title": "Score distribution",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 10 },
+      "datasource": "prometheus",
+      "targets": [
+        {
+          "expr": "ops_ui_judge_score_bucket",
+          "legendFormat": "{{le}}", "refId": "A"
+        }
+      ],
+      "options": { "bucketSize": "auto", "fillOpacity": 60 }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Judge score stddev (drift indicator)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 10 },
+      "datasource": "prometheus",
+      "targets": [
+        {
+          "expr": "stddev_over_time(ops_ui_judge_score_avg[1h])",
+          "legendFormat": "score stddev", "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Advantage ratio trend",
+      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 8 },
+      "datasource": "prometheus",
+      "targets": [
+        {
+          "expr": "avg(ops_ui_advantage_ratio) by (model)",
+          "legendFormat": "{{model}}", "refId": "A"
+        }
+      ]
+    }
+  ]
+}

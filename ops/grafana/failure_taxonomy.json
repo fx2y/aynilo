@@ -1,0 +1,49 @@
+{
+  "uid": "failure_taxonomy",
+  "title": "Ops UI — Failure Taxonomy",
+  "schemaVersion": 36,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "piechart",
+      "title": "Failures by judge_type",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 10 },
+      "datasource": "loki",
+      "targets": [
+        {
+          "expr": "sum by (judge_type) (count_over_time({service_name=\"ops-ui\"} | json | status=\"error\" [24h]))",
+          "legendFormat": "{{judge_type}}", "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "piechart",
+      "title": "Failures by reason",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 10 },
+      "datasource": "loki",
+      "targets": [
+        {
+          "expr": "sum by (reason) (count_over_time({service_name=\"ops-ui\"} | json | status=\"error\" [24h]))",
+          "legendFormat": "{{reason}}", "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Error rate over time",
+      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 8 },
+      "datasource": "loki",
+      "targets": [
+        {
+          "expr": "sum(rate({service_name=\"ops-ui\"} | json | level=\"error\" [5m]))",
+          "legendFormat": "errors/s", "refId": "A"
+        }
+      ]
+    }
+  ]
+}

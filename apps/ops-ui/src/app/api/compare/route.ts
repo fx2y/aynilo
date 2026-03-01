@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { CompareResponseSchema, CompareQuerySchema } from "@/lib/schema";
 import { upstreamFetch } from "@/lib/api/upstream";
 import { upstreamSchemaError, upstreamFetchError, queryParamError } from "@/lib/errors";
+import { COMPARE_REVALIDATE_S } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -23,5 +24,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   const parsed = CompareResponseSchema.safeParse(raw);
   if (!parsed.success) return upstreamSchemaError(parsed.error.flatten());
-  return NextResponse.json(parsed.data, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(parsed.data, {
+    headers: { "Cache-Control": `s-maxage=${COMPARE_REVALIDATE_S}, stale-while-revalidate=10` },
+  });
 }

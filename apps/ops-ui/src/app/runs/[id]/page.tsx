@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { traceLink, compareLink } from "@/lib/deeplink";
 import { reproCmd } from "@/lib/repro";
 import { copyToClipboard } from "@/lib/clipboard";
+import { buildLokiUrl, buildTempoUrl } from "@/lib/grafana";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,17 @@ export default function RunDetailPage() {
         </Button>
         <Button asChild variant="outline" size="sm">
           <Link href={compareLink(trace.run_id, trace.run_id)}>Compare…</Link>
+        </Button>
+        {/* Grafana deep-links (copyable; open in new tab) */}
+        <Button asChild variant="ghost" size="sm" className="text-xs text-muted-foreground">
+          <a href={buildLokiUrl(trace.run_id)} target="_blank" rel="noopener noreferrer">
+            Logs (Loki) ↗
+          </a>
+        </Button>
+        <Button asChild variant="ghost" size="sm" className="text-xs text-muted-foreground">
+          <a href={buildTempoUrl(trace.trace_id)} target="_blank" rel="noopener noreferrer">
+            Trace (Tempo) ↗
+          </a>
         </Button>
       </section>
 

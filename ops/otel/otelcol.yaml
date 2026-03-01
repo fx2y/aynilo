@@ -1,0 +1,49 @@
+# ops/otel/otelcol.yaml — OTel collector config for local LGTM dev.
+# Receives OTLP from ops-ui; exports to local Loki+Tempo+Prometheus.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+    timeout: 5s
+  resource:
+    attributes:
+      - action: insert
+        key: service.name
+        value: ops-ui
+        from_attribute: service.name
+
+exporters:
+  otlp/tempo:
+    endpoint: http://localhost:4317
+    tls:
+      insecure: true
+  loki:
+    endpoint: http://localhost:3100/loki/api/v1/push
+    labels:
+      resource:
+        service.name: ""
+        run_id: ""
+        trace_id: ""
+  prometheus:
+    endpoint: 0.0.0.0:8888
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [batch, resource]
+      exporters: [loki]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]

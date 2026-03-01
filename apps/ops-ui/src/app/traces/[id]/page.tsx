@@ -7,6 +7,7 @@ import { api } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VirtualList } from "@/components/virtual/virtual-list";
+import { JsonInspector } from "@/components/json-inspector";
 import { useListKeyboardNav } from "@/hooks/use-keyboard-nav";
 import { traceLink } from "@/lib/deeplink";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -34,14 +35,6 @@ function Section({
   );
 }
 
-function JsonBlock({ data }: { data: unknown }) {
-  return (
-    <pre className="text-xs bg-muted rounded p-2 overflow-x-auto max-h-60 whitespace-pre-wrap break-words">
-      {JSON.stringify(data, null, 2)}
-    </pre>
-  );
-}
-
 function StepDetail({ step, index }: { step: Step; index: number }) {
   return (
     <div className="h-full overflow-y-auto text-sm">
@@ -55,10 +48,10 @@ function StepDetail({ step, index }: { step: Step; index: number }) {
         </span>
       </div>
       <Section title="Action" defaultOpen>
-        <JsonBlock data={step.action} />
+        <JsonInspector data={step.action} defaultMode="expanded" />
       </Section>
       <Section title="Observation">
-        <JsonBlock data={step.obs} />
+        <JsonInspector data={step.obs} />
       </Section>
       {(step.stdout || step.stderr) && (
         <Section title="stdout / stderr">
@@ -68,14 +61,14 @@ function StepDetail({ step, index }: { step: Step; index: number }) {
       )}
       {step.judge && (
         <Section title="Judge">
-          <JsonBlock data={step.judge} />
+          <JsonInspector data={step.judge} defaultMode="expanded" />
         </Section>
       )}
       <Section title="Info">
-        <JsonBlock data={step.info} />
+        <JsonInspector data={step.info} />
       </Section>
       <Section title="Raw JSON">
-        <JsonBlock data={step} />
+        <JsonInspector data={step} defaultMode="raw" />
       </Section>
     </div>
   );

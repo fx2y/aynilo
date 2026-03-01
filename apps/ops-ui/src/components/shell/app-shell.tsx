@@ -14,6 +14,15 @@ const NAV_LINKS = [
   { href: "/compare", label: "Compare" },
 ];
 
+/** Grafana dashboard nav links gated by NEXT_PUBLIC_GRAFANA_URL. */
+const GRAFANA_NAV = process.env.NEXT_PUBLIC_GRAFANA_URL
+  ? [
+      { href: `${process.env.NEXT_PUBLIC_GRAFANA_URL}/d/throughput`, label: "Throughput ↗", external: true },
+      { href: `${process.env.NEXT_PUBLIC_GRAFANA_URL}/d/failure_taxonomy`, label: "Failures ↗", external: true },
+      { href: `${process.env.NEXT_PUBLIC_GRAFANA_URL}/d/judge_variance`, label: "Variance ↗", external: true },
+    ]
+  : [];
+
 /** Root application shell: nav + global search + facet chips. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -60,6 +69,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   {l.label}
                 </Link>
+              ))}
+              {GRAFANA_NAV.map((l) => (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                >
+                  {l.label}
+                </a>
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-2">

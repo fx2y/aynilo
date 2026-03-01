@@ -13,6 +13,7 @@ export async function upstreamFetch<T>(
   const url = `${getCfg().RUNS_API}${path}`;
   const headers: Record<string, string> = {
     Accept: "application/json",
+    "Accept-Encoding": "gzip",
     Authorization: `Bearer ${getCfg().RUNS_API_TOKEN}`,
     ...(init.headers as Record<string, string>),
   };

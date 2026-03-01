@@ -9,6 +9,8 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:perf": "node ../../tools/ui/perf_trace.mjs",
     "gen:schema": "node scripts/gen-schema.mjs",
     "typecheck": "tsc --noEmit"
   },
@@ -34,6 +36,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.2.0",
     "@testing-library/user-event": "^14.6.1",

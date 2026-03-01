@@ -8,6 +8,8 @@ const EnvSchema = z.object({
     .url()
     .default("http://localhost:4318"),
   OTEL_SERVICE_NAME: z.string().default("ops-ui"),
+  /** Optional: if set, Grafana deep-links appear in nav + entity pages. */
+  GRAFANA_URL: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
