@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { GlobalSearch, FacetChips } from "@/components/search/global-search";
+import { useGlobalShortcuts } from "@/hooks/use-keyboard-nav";
 import type { FacetFilter } from "@/lib/facets";
 
 const NAV_LINKS = [
@@ -16,6 +18,7 @@ const NAV_LINKS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [facets, setFacets] = React.useState<FacetFilter>({});
+  const router = useRouter();
 
   // Register Ctrl+K / ⌘K to open search
   React.useEffect(() => {
@@ -28,6 +31,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Global expert shortcuts: / y r g+key
+  useGlobalShortcuts({
+    onOpenSearch: () => setSearchOpen(true),
+    onNavigate: (path) => router.push(path),
+  });
 
   function setFacet(key: keyof FacetFilter, value: string | undefined) {
     setFacets((prev) => ({ ...prev, [key]: value }));
