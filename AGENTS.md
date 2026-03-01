@@ -1,11 +1,10 @@
-# Aynilo Agent Codex
+# Aynilo Codex
 
-**Goal**: Compounding quality via ultra-terse, ultra-opinionated directives across unknown iterations.
-**Mandate**: Read `.codex/rules/*` BEFORE touching any code.
+**Goal**: Ultra-terse, opinionated directives compounding iterations.
+**Mandate**: Read `.codex/rules/*` BEFORE touching code.
 
-## Core Tenets
-1. **Purity**: Contracts are pure, frozen Pydantic models mapping cleanly to JSON. Zero infra dependencies.
-2. **Determinism**: Content-addressed IDs (CIDs) via SHA256. Exact inputs yield exact outputs. Tests are hermetic.
-3. **Totality**: Infrastructure is fallible; our functions are not. Never throw on execution faults; return normalized error structures.
-4. **Protocols**: Boundaries are strictly defined by `@runtime_checkable Protocol` types.
-5. **Truth**: `uv sync --locked` and `make ci` dictate reality. Goldens (`schemas/`, `examples/`) are committed and auto-regenerated.
+1. **Purity**: Contracts = frozen Pydantic -> JSON. CID via `object.__setattr__` in `mode='after'`. Zero infra deps.
+2. **Determinism**: SHA256 CAS CIDs. Additive schema bumps; regen goldens pre-commit. `uv sync --locked` & `make ci` = truth.
+3. **Totality**: Catch OS/infra faults. Return normalized structs (`ResultSpec(status=ERROR)`). Never throw across boundaries.
+4. **Protocols**: Boundaries = `@runtime_checkable Protocol`. Signatures take/return Protocols, never concretes.
+5. **Observability**: Sentinels (`-1.0`, `0.0`) > `None`. Explicit bounds (`Literal`, `ge`). No `Any` pollution.

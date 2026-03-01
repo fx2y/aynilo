@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "diffs": {
+    "score": {
+      "new": 0.0,
+      "base": 0.0,
+      "delta": 0.0
+    }
+  },
+  "failures": []
+}

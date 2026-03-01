@@ -66,6 +66,14 @@ class TestCIYamlStructure:
         assert mypy_cmds
         assert any("envs" in c for c in mypy_cmds)
 
+    def test_test_job_runs_tutorial_guard(self) -> None:
+        ci = _load()
+        steps = ci["jobs"]["test"]["steps"]
+        cmds = [s.get("run", "") for s in steps if "run" in s]
+        tutorial_cmds = [c for c in cmds if "tutorial_guard.py" in c]
+        assert tutorial_cmds
+        assert any("spec-0/03-tutorial.sqlite" in c for c in tutorial_cmds)
+
     def test_gate_pr_only(self) -> None:
         ci = _load()
         gate = ci["jobs"]["gate"]

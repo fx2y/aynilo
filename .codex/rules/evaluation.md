@@ -1,8 +1,7 @@
-# Evaluation & Testing
+# Evaluation
 
-- **Mocks & Fixtures**: Single source of truth in `tests/runtime/conftest.py`. Zero per-test duplication. Fixture side-effects MUST stay strictly inside fixtures (no module-level instantiation).
-- **Deterministic Judge**: Run total. Normalization hierarchy: `env_error` > `timed_out` > `exit_code`. Dynamic `junit.xml` extraction via `artifacts_dir`.
-- **LLM Judge**: Strict JSON only. Fail fast to `LLM_JUDGE_PARSE` on prose or structural deviation. Enforce deep validation on rationale/evidence sizes to prevent DoS. Use median-of-N scoring.
-- **Waivers**: LLM evaluation is strictly gated. `waiver` + `sentinel_set` existence MUST be verified at parse time.
-- **Drift Gate**: Reject LLM models if variance or Pearson correlation deviates from constant expected sentinel scores (`NaN` correlation passes if `stdev` is 0).
-- **Reward**: `evaluate_bundle` MUST execute all reward fns unconditionally. `weight=0` yields metrics only, maintaining deterministic observability.
+- **Deterministic Judge**: Total execution. Priority: `ENV_ERROR` > `TIMEOUT` > `TEST_FAIL`. Normalizes OS faults.
+- **LLM Judge**: Strict JSON. Fail-fast `LLM_JUDGE_PARSE` on prose. Deep-validate payload sizes. Median-of-N scoring.
+- **Gates**: LLM waiver+sentinel parse-checked. Reject Pearson/variance drift (constant sentinels=NaN=pass). Metric gates fail-closed.
+- **Economics**: First-class metrics (`cost_usd=0.0`, `advantage_ratio=-1.0`). No `None`. Reward fns execute unconditionally; `weight=0` -> metrics.
+- **Mocks**: Single truth `conftest.py`. Zero module-level side-effects.

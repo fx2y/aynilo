@@ -17,6 +17,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy --strict contracts runtime harness adapters judge envs
+      - run: uv run python tools/tutorial_guard.py --db spec-0/03-tutorial.sqlite --summary .tmp/tutorial_guard/check.json
       - run: uv run pytest -m "not live"
 
   gate:

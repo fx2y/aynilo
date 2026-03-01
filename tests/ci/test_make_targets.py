@@ -34,11 +34,18 @@ class TestMakefileTargetsDefined:
         content = MAKEFILE.read_text()
         assert "ci:" in content, "Makefile must define 'ci' target"
 
+    def test_tutorial_targets_exist(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "tutorial-check" in content
+        assert "tutorial-signoff" in content
+
     def test_ci_target_is_phony(self) -> None:
         content = MAKEFILE.read_text()
         phony_lines = [line for line in content.splitlines() if line.startswith(".PHONY:")]
         assert phony_lines
         assert " ci" in f" {phony_lines[0]}"
+        assert " tutorial-check" in f" {phony_lines[0]}"
+        assert " tutorial-signoff" in f" {phony_lines[0]}"
 
     def test_make_ci_not_shadowed_by_ci_dir(self) -> None:
         r = subprocess.run(
