@@ -1,0 +1,13 @@
+{
+  "advantage_ratio": -1.0,
+  "config_hash": "",
+  "cost_usd": 0.0,
+  "env_hash": "",
+  "latency_s": 0.0,
+  "model": "primeintellect/aynilo-base",
+  "rollout_count": 0,
+  "score": 0.0,
+  "score_per_dollar": 0.0,
+  "score_per_sec": 0.0,
+  "ts": "2025-01-01T00:00:00+00:00"
+}

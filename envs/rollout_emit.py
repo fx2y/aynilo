@@ -4,6 +4,8 @@ Reuses trace_row_from_event / attach_verdict from harness.normalize.
 Append-only JSONL: each line is a RolloutEpisode JSON object.
 episode_id = sha256[:16] of episode JSON (content-addressed).
 Deterministic: same rows → same episode_id.
+Episode-level counters aggregated at emission boundary (C5.W2.T1):
+  tokens_in, tokens_out, latency_s, judge_calls — all default 0; source tag = "step_sum".
 """
 
 from __future__ import annotations
@@ -61,6 +63,35 @@ def _infer_done_reason(rows: list[dict[str, Any]]) -> DoneReason | None:
     return "ok"
 
 
+def _aggregate_counters(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate per-step counters into episode-level totals.
+
+    C5.W2.T1: tokens_in/out, latency_s, judge_calls — all default 0.
+    source_tag="step_sum" signals these are aggregated (not directly observed).
+    Reads from row["raw"] (full event preserved by normalize_harbor_run) for cost fields;
+    falls back to row itself if raw absent.
+    """
+    tokens_in = 0.0
+    tokens_out = 0.0
+    latency_s = 0.0
+    judge_calls = 0
+    for row in rows:
+        # Cost fields live in the original event (row["raw"]); normalized row omits them.
+        src = row.get("raw") or row
+        tokens_in += float(src.get("tokens_in") or 0.0)
+        tokens_out += float(src.get("tokens_out") or 0.0)
+        latency_s += float(src.get("latency_s") or 0.0)
+        if row.get("judge") is not None:
+            judge_calls += 1
+    return {
+        "tokens_in": tokens_in,
+        "tokens_out": tokens_out,
+        "latency_s": latency_s,
+        "judge_calls": judge_calls,
+        "counter_source": "step_sum",
+    }
+
+
 def emit_episode(
     raw_events: list[dict[str, Any]],
     *,
@@ -93,7 +124,12 @@ def emit_episode(
         steps=steps,
         final_reward=final_reward,
         done_reason=done_reason,
-        info={"cfg_sha": cfg_sha, "agent_id": agent_id, "model_id": model_id},
+        info={
+            "cfg_sha": cfg_sha,
+            "agent_id": agent_id,
+            "model_id": model_id,
+            **_aggregate_counters(rows),
+        },
     )
     # Fill episode_id after full construction (CID pattern: object.__setattr__)
     ep_dict = episode.model_dump(mode="json")

@@ -1,7 +1,8 @@
-"""Tool schema roundtrip tests (C4.G1): typed schemas validate + roundtrip via jsonschema.
+"""Tool schema roundtrip tests (C4.G1, C4.W2.T4): typed schemas validate + roundtrip.
 
 Tool schemas must be JSON Schema compatible (function-calling compatible).
 ExampleRecord metadata acts as the typed schema carrier for tool calls.
+envs.tools: ToolCall + ToolResult typed models with stable JSON Schema export.
 """
 
 from __future__ import annotations
@@ -106,3 +107,72 @@ class TestRolloutStepSchemaRoundtrip:
         restored = RolloutEpisode.model_validate(dumped)
         assert restored.ex_id == ep.ex_id
         assert restored.final_reward == ep.final_reward
+
+
+class TestTypedToolSchemas:
+    """ToolCall + ToolResult: typed Pydantic models; JSON Schema roundtrip (C4.W2.T4)."""
+
+    def test_tool_call_roundtrip(self) -> None:
+        from envs.tools import ToolCall
+
+        tc = ToolCall(name="bash", args={"cmd": ["ls", "-la"]})
+        dumped = tc.model_dump(mode="json")
+        restored = ToolCall.model_validate(dumped)
+        assert restored == tc
+
+    def test_tool_result_roundtrip(self) -> None:
+        from envs.tools import ToolResult
+
+        tr = ToolResult(name="bash", output="file.txt\n", error="")
+        dumped = tr.model_dump(mode="json")
+        restored = ToolResult.model_validate(dumped)
+        assert restored == tr
+
+    def test_tool_call_schema_is_json_schema(self) -> None:
+        from envs.tools import tool_call_schema
+
+        schema = tool_call_schema()
+        assert schema["type"] == "object"
+        assert "name" in schema["properties"]
+        assert "args" in schema["properties"]
+
+    def test_tool_result_schema_has_required_fields(self) -> None:
+        from envs.tools import tool_result_schema
+
+        schema = tool_result_schema()
+        assert "name" in schema.get("required", [])
+
+    def test_tool_call_schema_bytes_stable(self) -> None:
+        from envs.tools import schema_stable_bytes, tool_call_schema
+
+        b1 = schema_stable_bytes(tool_call_schema())
+        b2 = schema_stable_bytes(tool_call_schema())
+        assert b1 == b2
+
+    def test_tool_call_extra_fields_rejected(self) -> None:
+        from pydantic import ValidationError
+
+        from envs.tools import ToolCall
+
+        with pytest.raises(ValidationError):
+            ToolCall.model_validate({"name": "bash", "args": {}, "bogus": True})
+
+    def test_tool_result_error_defaults_empty_string(self) -> None:
+        from envs.tools import ToolResult
+
+        tr = ToolResult(name="bash", output="ok")
+        assert tr.error == ""
+
+    def test_roundtrip_tool_call_fn(self) -> None:
+        from envs.tools import roundtrip_tool_call
+
+        tc = roundtrip_tool_call({"name": "python", "args": {"code": "print(1)"}})
+        assert tc.name == "python"
+        assert tc.args["code"] == "print(1)"
+
+    def test_roundtrip_tool_result_fn(self) -> None:
+        from envs.tools import roundtrip_tool_result
+
+        tr = roundtrip_tool_result({"name": "python", "output": "1\n"})
+        assert tr.output == "1\n"
+        assert tr.error == ""

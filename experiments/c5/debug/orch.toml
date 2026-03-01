@@ -1,0 +1,20 @@
+# experiments/c5/debug/orch.toml — orchestrator debug config (C5.W5.T1)
+# Usage: uv run orchestrator @ experiments/c5/debug/orch.toml
+# 2 episodes, batch_size=1, concurrency=1: minimal load for sanity check.
+
+[orchestrator]
+n_episodes = 2
+batch_size = 1
+concurrency = 1
+max_turns = 2
+max_tokens = 64
+timeout_s = 10
+
+[orchestrator.sampling]
+max_tokens = 64
+
+[orchestrator.buffer]
+online_difficulty_filtering = false
+
+[[orchestrator.env]]
+id = "primeintellect/aynilo-bridge"

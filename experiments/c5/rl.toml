@@ -22,6 +22,15 @@ timeout_s = 60
 [orchestrator.env]
 id = "primeintellect/aynilo-bridge"
 
+# Difficulty buffer (C5.W5.T3): online near-miss sampling to avoid advantage collapse.
+# Start conservative (min_score=0.1, max_score=0.9); monitor advantage_ratio via EvalReport.
+# Scale: increase oversampling_factor if advantage_ratio < 0.3 on sentinel set.
+[orchestrator.buffer]
+online_difficulty_filtering = true
+min_score = 0.1
+max_score = 0.9
+oversampling_factor = 2.0
+
 [parser]
 reward_key = "reward"
 done_reason_key = "done_reason"

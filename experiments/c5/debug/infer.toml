@@ -1,0 +1,11 @@
+# experiments/c5/debug/infer.toml — single-GPU inference debug config (C5.W5.T1)
+# Usage: uv run inference @ experiments/c5/debug/infer.toml
+# Tiny max_model_len + 1 GPU for fast server-start sanity check.
+
+[model]
+name = "primeintellect/aynilo-base"
+
+[deployment]
+num_infer_gpus = 1
+max_model_len = 512
+tensor_parallel_size = 1

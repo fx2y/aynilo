@@ -1,0 +1,22 @@
+# experiments/c5/debug/train.toml — single-GPU trainer debug config (C5.W5.T1)
+# Usage: uv run trainer @ experiments/c5/debug/train.toml
+# Overrides: rl.toml values reduced for fast sanity-check (1 GPU, 1 epoch, tiny batch).
+
+max_steps = 4
+seq_len = 128
+
+[deployment]
+num_train_gpus = 1
+num_infer_gpus = 0
+
+[model]
+name = "primeintellect/aynilo-base"
+
+[trainer.optim]
+lr = 2e-6
+weight_decay = 0.0
+
+[trainer.model.lora]
+rank = 4
+dropout = 0.0
+target_modules = ["q_proj", "v_proj"]

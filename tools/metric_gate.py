@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -35,6 +36,45 @@ def compute_economics(
     spd = score / cost_usd if cost_usd > 0 else 0.0
     sps = score / latency_s if latency_s > 0 else 0.0
     return round(spd, 6), round(sps, 6)
+
+
+def validate_report(report: dict) -> list[str]:
+    """Validate report fields; return list of violation strings (empty = valid).
+
+    C5.W2.T4: fail closed on malformed fields; no silent coercion except declared defaults.
+    Required: score (float, finite, in [0,1]).
+    Optional numeric fields (cost_usd, latency_s, score_per_dollar, score_per_sec,
+      advantage_ratio): must be finite float if present; negative only for advantage_ratio.
+    """
+    errors: list[str] = []
+    if "score" not in report:
+        errors.append("missing required field: score")
+    else:
+        score = report["score"]
+        if not isinstance(score, int | float):
+            errors.append(f"score: expected numeric, got {type(score).__name__}")
+        else:
+            score = float(score)
+            if not math.isfinite(score):
+                errors.append(f"score: must be finite, got {score}")
+            elif not (0.0 <= score <= 1.0):
+                errors.append(f"score: must be in [0,1], got {score}")
+    for field in ("cost_usd", "latency_s", "score_per_dollar", "score_per_sec"):
+        if field in report:
+            val = report[field]
+            if not isinstance(val, int | float):
+                errors.append(f"{field}: expected numeric, got {type(val).__name__}")
+            elif not math.isfinite(float(val)):
+                errors.append(f"{field}: must be finite, got {val}")
+            elif float(val) < 0.0:
+                errors.append(f"{field}: must be >= 0, got {val}")
+    if "advantage_ratio" in report:
+        val = report["advantage_ratio"]
+        if not isinstance(val, int | float):
+            errors.append(f"advantage_ratio: expected numeric, got {type(val).__name__}")
+        elif not math.isfinite(float(val)):
+            errors.append(f"advantage_ratio: must be finite, got {val}")
+    return errors
 
 
 def _load(path: Path) -> dict:
@@ -57,9 +97,21 @@ def run_gate(
     cost_multiplier: float = 1.1,
     latency_multiplier: float = 1.1,
 ) -> tuple[bool, list[str], dict]:
-    """Compare metrics; return (passed, failures, diffs). Pure: no I/O."""
+    """Compare metrics; return (passed, failures, diffs). Pure: no I/O.
+
+    Fails closed (C5.W2.T4): validates both reports before comparing.
+    Offending path printed in failure message.
+    """
     failures: list[str] = []
     diffs: dict = {}
+
+    # Validation gate (C5.W2.T4): malformed reports fail closed immediately.
+    for label, report in (("new", new), ("baseline", baseline)):
+        errs = validate_report(report)
+        for e in errs:
+            failures.append(f"[{label}] {e}")
+    if failures:
+        return False, failures, diffs
 
     # Score gate
     new_score = float(new.get("score", 0.0))
