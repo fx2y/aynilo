@@ -1,0 +1,3 @@
+# Scratchpad databases (specification working files, never committed)
+*.sqlite
+*.md
