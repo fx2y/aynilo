@@ -16,5 +16,34 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy --strict contracts runtime harness adapters judge
+      - run: uv run mypy --strict contracts runtime harness adapters judge envs
       - run: uv run pytest -m "not live"
+
+  gate:
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv python install
+      - run: uv sync --locked
+      - name: Run eval (dry-run; real model required in live env)
+        run: bash ci/run_eval.sh --model dummy --dry-run
+      - name: Gate vs baseline (skip if no baseline)
+        run: |
+          if [ -f ci/baseline.json ]; then
+            python -m tools.metric_gate ci/report.json ci/baseline.json --out ci/gate_diff.json
+          else
+            echo "No baseline; skipping gate comparison."
+          fi
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-${{ github.sha }}
+          path: eval_reports/
+          if-no-files-found: ignore
+

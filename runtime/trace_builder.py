@@ -30,6 +30,9 @@ class TraceBuilder:
         stderr: str = "",
         reward: float = 0.0,
         tool: dict[str, object] | None = None,
+        tokens_in: float = 0.0,
+        tokens_out: float = 0.0,
+        latency_s: float = 0.0,
     ) -> None:
         self._steps.append(
             Step(
@@ -40,6 +43,9 @@ class TraceBuilder:
                 stdout=stdout,
                 stderr=stderr,
                 reward=reward,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+                latency_s=latency_s,
             )
         )
 

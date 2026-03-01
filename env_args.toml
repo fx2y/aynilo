@@ -1,0 +1,9 @@
+# env_args.toml — SSOT for all env/train knobs (C4.K3, C4.W5.T1)
+# Precedence: this file < env vars < explicit CLI overrides
+# All values have explicit bounds; loader validates on parse.
+
+[env.args]
+seed = 0
+max_turns = 10
+timeout_s = 120
+tool_budget = 64

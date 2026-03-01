@@ -78,3 +78,31 @@ uv run inference @ experiments/c5/rl.toml # inference server
 ```
 
 Scale only after confirming GPU utilization > 80% on single GPU.
+
+## Checkpoint cadence policy (C5.W5.T4)
+
+**Every checkpoint MUST be evaluated before acceptance.** No un-gated promotion. (C5.K2)
+
+### Early phase: dense checkpoints
+- Save every **N** gradient steps (e.g., every 100 steps) while reward is still volatile.
+- Evaluate `latest` and `last_good` after every save.
+- Gate both: `make gate NEW=eval_reports/$RUN/$STEP.json BASE=eval_reports/$RUN/last_good.json`
+- Promote to `last_good` only when gate passes.
+
+### Late phase: sparse checkpoints
+- Once reward plateau is reached (< 0.005 improvement over 5 gates), shift to every **M** steps (e.g., every 500 steps).
+- Always evaluate `latest` vs `last_good`; never skip the gate.
+- Archive intermediate checkpoints to object storage before overwriting.
+
+### Invariant: no ungated promotion
+```
+checkpoint → eval → gate → (pass) → promote last_good
+                         → (fail) → discard + triage
+```
+
+### ci/run_eval.sh: evaluating last_good
+```bash
+bash ci/run_eval.sh --model $LAST_GOOD_PATH --step last_good --run-id $RUN_ID
+bash ci/run_eval.sh --model $LATEST_PATH    --step latest    --run-id $RUN_ID
+make gate NEW=eval_reports/$RUN_ID/latest.json BASE=eval_reports/$RUN_ID/last_good.json
+```

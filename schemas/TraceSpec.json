@@ -22,6 +22,11 @@
           "default": null,
           "title": "Judge"
         },
+        "latency_s": {
+          "default": 0.0,
+          "title": "Latency S",
+          "type": "number"
+        },
         "reward": {
           "default": 0.0,
           "title": "Reward",
@@ -43,6 +48,16 @@
         },
         "t": {
           "title": "T",
+          "type": "number"
+        },
+        "tokens_in": {
+          "default": 0.0,
+          "title": "Tokens In",
+          "type": "number"
+        },
+        "tokens_out": {
+          "default": 0.0,
+          "title": "Tokens Out",
           "type": "number"
         },
         "tool": {

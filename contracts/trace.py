@@ -22,6 +22,10 @@ class Step(Model):
     stderr: str = ""
     reward: float = 0.0
     judge: dict[str, Any] | None = None  # judge verdict payload (C3 additive)
+    # Cost/latency instrumentation (C4.W3.T3): all default 0.0 — no null paths.
+    tokens_in: float = 0.0
+    tokens_out: float = 0.0
+    latency_s: float = 0.0
 
 
 class TraceSpec(Versioned):
