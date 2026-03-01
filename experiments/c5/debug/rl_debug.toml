@@ -1,0 +1,14 @@
+# experiments/c5/debug/rl_debug.toml — smoke-scope debug config (C5.G1)
+# Overrides rl.toml for fast sanity checks: minimal episodes, short timeout.
+# Usage: bash jobs/rl_run.sh --override experiments/c5/debug/rl_debug.toml --dry-run
+
+[orchestrator]
+n_episodes = 2
+batch_size = 1
+concurrency = 1
+max_turns = 2
+max_tokens = 64
+timeout_s = 10
+
+[training]
+n_epochs = 1

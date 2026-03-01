@@ -1,0 +1,116 @@
+"""Tests: rl_run.sh + rl_split.sh wrappers (C5.W1.T2)."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+_REPO = Path(__file__).parent.parent.parent
+_RL_RUN = _REPO / "jobs" / "rl_run.sh"
+_RL_SPLIT = _REPO / "jobs" / "rl_split.sh"
+_DEFAULT_CFG = _REPO / "experiments" / "c5" / "rl.toml"
+
+
+def _run(script: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(script), *args],
+        capture_output=True,
+        text=True,
+        cwd=str(_REPO),
+    )
+
+
+class TestRlRunScript:
+    def test_script_exists(self) -> None:
+        assert _RL_RUN.exists()
+
+    def test_help_exits_zero(self) -> None:
+        r = _run(_RL_RUN, ["--help"])
+        assert r.returncode == 0
+
+    def test_dry_run_default_cfg(self) -> None:
+        r = _run(_RL_RUN, ["--dry-run"])
+        assert r.returncode == 0
+        assert "DRY_RUN" in r.stdout
+
+    def test_dry_run_emits_cfg_digest(self) -> None:
+        r = _run(_RL_RUN, ["--dry-run"])
+        assert "cfg_digest=" in r.stdout
+
+    def test_dry_run_custom_cfg(self, tmp_path: Path) -> None:
+        cfg = tmp_path / "custom.toml"
+        cfg.write_text("[model]\nid = 'test'")
+        r = _run(_RL_RUN, ["--cfg", str(cfg), "--dry-run"])
+        assert r.returncode == 0
+
+    def test_missing_cfg_fails(self, tmp_path: Path) -> None:
+        r = _run(_RL_RUN, ["--cfg", str(tmp_path / "nope.toml")])
+        assert r.returncode == 1
+        assert "not found" in r.stderr
+
+    def test_unknown_arg_fails(self) -> None:
+        r = _run(_RL_RUN, ["--bogus-flag"])
+        assert r.returncode == 1
+        assert "unknown arg" in r.stderr
+
+    def test_dry_run_shows_uv_run_rl(self) -> None:
+        r = _run(_RL_RUN, ["--dry-run"])
+        assert "uv run rl" in r.stdout
+
+    def test_dry_run_includes_cfg_path(self) -> None:
+        r = _run(_RL_RUN, ["--dry-run"])
+        assert "rl.toml" in r.stdout
+
+    def test_digest_deterministic(self) -> None:
+        r1 = _run(_RL_RUN, ["--dry-run"])
+        r2 = _run(_RL_RUN, ["--dry-run"])
+        # Both emit same digest for same cfg
+        digest1 = next(ln for ln in r1.stdout.splitlines() if ln.startswith("cfg_digest="))
+        digest2 = next(ln for ln in r2.stdout.splitlines() if ln.startswith("cfg_digest="))
+        assert digest1 == digest2
+
+
+class TestRlSplitScript:
+    def test_script_exists(self) -> None:
+        assert _RL_SPLIT.exists()
+
+    def test_help_exits_zero(self) -> None:
+        r = _run(_RL_SPLIT, ["--help"])
+        assert r.returncode == 0
+
+    def test_dry_run_default_cfg(self) -> None:
+        r = _run(_RL_SPLIT, ["--dry-run"])
+        assert r.returncode == 0
+
+    def test_dry_run_emits_cfg_digest(self) -> None:
+        r = _run(_RL_SPLIT, ["--dry-run"])
+        assert "cfg_digest=" in r.stdout
+
+    def test_dry_run_shows_all_three_commands(self) -> None:
+        r = _run(_RL_SPLIT, ["--dry-run"])
+        assert "trainer" in r.stdout
+        assert "inference" in r.stdout
+        assert "orchestrator" in r.stdout
+
+    def test_missing_cfg_fails(self, tmp_path: Path) -> None:
+        r = _run(_RL_SPLIT, ["--cfg", str(tmp_path / "nope.toml")])
+        assert r.returncode == 1
+        assert "not found" in r.stderr
+
+    def test_unknown_arg_fails(self) -> None:
+        r = _run(_RL_SPLIT, ["--bogus-flag"])
+        assert r.returncode == 1
+
+    def test_dry_run_digest_deterministic(self) -> None:
+        r1 = _run(_RL_SPLIT, ["--dry-run"])
+        r2 = _run(_RL_SPLIT, ["--dry-run"])
+        d1 = next(ln for ln in r1.stdout.splitlines() if ln.startswith("cfg_digest="))
+        d2 = next(ln for ln in r2.stdout.splitlines() if ln.startswith("cfg_digest="))
+        assert d1 == d2
+
+    def test_same_cfg_same_digest_as_rl_run(self) -> None:
+        r_run = _run(_RL_RUN, ["--dry-run"])
+        r_split = _run(_RL_SPLIT, ["--dry-run"])
+        d_run = next(ln for ln in r_run.stdout.splitlines() if ln.startswith("cfg_digest="))
+        d_split = next(ln for ln in r_split.stdout.splitlines() if ln.startswith("cfg_digest="))
+        assert d_run == d_split

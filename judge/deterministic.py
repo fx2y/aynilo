@@ -87,6 +87,7 @@ class DeterministicJudge:
 
         artifact_refs: list[str] = []
         details: dict[str, object] = {
+            "judge_type": "deterministic",  # C4.K4: always tag for fallback visibility
             "exit_code": exit_code,
             "timed_out": timed_out,
         }

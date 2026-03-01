@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "description": "Eval report: score + economics + provenance hashes.",
+  "properties": {
+    "config_hash": {
+      "default": "",
+      "title": "Config Hash",
+      "type": "string"
+    },
+    "cost_usd": {
+      "default": 0.0,
+      "title": "Cost Usd",
+      "type": "number"
+    },
+    "env_hash": {
+      "default": "",
+      "title": "Env Hash",
+      "type": "string"
+    },
+    "latency_s": {
+      "default": 0.0,
+      "title": "Latency S",
+      "type": "number"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "rollout_count": {
+      "default": 0,
+      "title": "Rollout Count",
+      "type": "integer"
+    },
+    "score": {
+      "title": "Score",
+      "type": "number"
+    },
+    "score_per_dollar": {
+      "default": 0.0,
+      "title": "Score Per Dollar",
+      "type": "number"
+    },
+    "score_per_sec": {
+      "default": 0.0,
+      "title": "Score Per Sec",
+      "type": "number"
+    },
+    "ts": {
+      "default": "",
+      "title": "Ts",
+      "type": "string"
+    }
+  },
+  "required": [
+    "model",
+    "score"
+  ],
+  "title": "EvalReport",
+  "type": "object"
+}

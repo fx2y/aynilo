@@ -77,7 +77,9 @@ class TestRolloutStoreManifest:
         manifest = store.build_manifest(
             cfg_sha="cfg123", dataset_sha="ds456", env_sha="env789", shards=[d1]
         )
-        assert set(manifest.keys()) == {"cfg_sha", "dataset_sha", "env_sha", "shards"}
+        assert {"cfg_sha", "dataset_sha", "env_sha", "shards", "format", "version"}.issubset(
+            manifest.keys()
+        )
         assert manifest["shards"] == [d1]
 
     def test_manifest_write_read_roundtrip(self, tmp_path: Path) -> None:

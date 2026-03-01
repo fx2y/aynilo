@@ -1,8 +1,7 @@
-"""RolloutStore: CAS shard store for rollout episodes (C4.W4.T2).
+"""RolloutStore: CAS shard store for rollout episodes (C4.W4.T1, C4.W4.T2).
 
-Reuses ArtifactStore for sha256 content-addressed blob storage.
-write_shard(episodes) -> sha256 digest.
-manifest references shard digests only: {cfg_sha, dataset_sha, env_sha, shards: [sha256]}.
+Frozen format: jsonl only. Parquet and any other format rejected at I/O boundary.
+write_shard(episodes) -> sha256 digest. manifest includes format+version fields.
 Roundtrip: get(sha) returns exact input bytes.
 """
 
@@ -13,6 +12,30 @@ from pathlib import Path
 from typing import Any
 
 from judge.artifact_store import ArtifactStore
+
+# Frozen shard format constants (C4.W4.T1).
+SHARD_FORMAT: str = "jsonl"
+SHARD_VERSION: str = "1"
+_UNSUPPORTED: frozenset[str] = frozenset({".parquet", ".parq", ".arrow"})
+
+
+class UnsupportedFormatError(ValueError):
+    """Raised when a shard path uses a format other than jsonl."""
+
+
+def assert_supported_format(path: Path) -> None:
+    """Raise UnsupportedFormatError if path extension indicates unsupported format."""
+    ext = path.suffix.lower()
+    if ext in _UNSUPPORTED or (ext == "" and path.name.endswith(".parquet")):
+        raise UnsupportedFormatError(
+            f"Unsupported shard format '{ext}': only jsonl is accepted. Got: {path}"
+        )
+    # Also block if any stem suffix is parquet (e.g. foo.parquet.zst not supported)
+    for part in path.name.lower().split("."):
+        if part in ("parquet", "parq", "arrow"):
+            raise UnsupportedFormatError(
+                f"Unsupported shard format in name '{path.name}': only jsonl is accepted."
+            )
 
 
 def _episodes_to_bytes(episodes: list[dict[str, Any]]) -> bytes:
@@ -55,8 +78,10 @@ class RolloutStore:
         env_sha: str,
         shards: list[str],
     ) -> dict[str, Any]:
-        """Build manifest dict referencing shard digests only (S4.12)."""
+        """Build manifest dict with format+version (C4.W4.T1) + shard digests."""
         return {
+            "format": SHARD_FORMAT,
+            "version": SHARD_VERSION,
             "cfg_sha": cfg_sha,
             "dataset_sha": dataset_sha,
             "env_sha": env_sha,

@@ -119,6 +119,7 @@ class LLMJudge:
             score=score,
             reason=JudgeReason.PASS if passed else JudgeReason.TEST_FAIL,
             details={
+                "judge_type": "llm",  # C4.K4: always tag for fallback visibility
                 "model": cfg.model,
                 "rubric_id": cfg.rubric_id,
                 "n": cfg.n,
