@@ -67,8 +67,15 @@ class SandboxExecutor:
         sbx = await self._ensure_sandbox()
         exec_env = _build_exec_env(env, ex_id)
         try:
-            proc = await sbx.exec(cmd, timeout_s, exec_env)
-            code, out, err = await _drain_proc(proc)
+            with anyio.move_on_after(timeout_s) as scope:
+                proc = await sbx.exec(cmd, timeout_s, exec_env)
+                code, out, err = await _drain_proc(proc)
+            if scope.cancel_called:
+                try:
+                    await sbx.terminate()
+                finally:
+                    self._sbx = None
+                return -1, "", f"timeout after {timeout_s}s"
         except Exception as exc:
             return -1, "", str(exc)
         return code, out, err

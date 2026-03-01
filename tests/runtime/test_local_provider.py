@@ -5,6 +5,7 @@ Live docker/podman tests are skipped when no engine is available.
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 
 import pytest
@@ -117,3 +118,54 @@ def test_resource_flags_reject_gpu_on_podman() -> None:
 
     with pytest.raises(RuntimeError, match="docker backend"):
         _resource_flags(ResourceSpec(gpu=1), Engine(binary="podman"))
+
+
+@pytest.mark.anyio
+async def test_local_process_timeout_returns_124(require_asyncio: None) -> None:
+    from runtime.providers.local_provider import LocalProcess
+
+    class _Proc:
+        def __init__(self) -> None:
+            self.returncode: int | None = None
+            self.stdout = None
+            self.stderr = None
+            self.killed = False
+
+        async def wait(self) -> int:
+            while self.returncode is None:
+                await asyncio.sleep(0.01)
+            return self.returncode
+
+        def kill(self) -> None:
+            self.killed = True
+            self.returncode = -9
+
+    proc = _Proc()
+    local = LocalProcess(proc, timeout_s=1)  # type: ignore[arg-type]
+    code = await local.wait()
+    assert code == 124
+    assert proc.killed
+
+
+@pytest.mark.anyio
+async def test_local_process_fast_exit_not_marked_timeout(require_asyncio: None) -> None:
+    from runtime.providers.local_provider import LocalProcess
+
+    class _Proc:
+        def __init__(self) -> None:
+            self.returncode: int | None = None
+            self.stdout = None
+            self.stderr = None
+
+        async def wait(self) -> int:
+            await asyncio.sleep(0.01)
+            self.returncode = 0
+            return 0
+
+        def kill(self) -> None:
+            self.returncode = -9
+
+    proc = _Proc()
+    local = LocalProcess(proc, timeout_s=5)  # type: ignore[arg-type]
+    code = await local.wait()
+    assert code == 0

@@ -105,6 +105,10 @@ class TestLoadEnvironmentReturnsEnvironment:
                 rollout_sink=_StubRS.name,
             )
 
+    def test_unknown_kwargs_rejected(self) -> None:
+        with pytest.raises(ValueError, match="Unknown load_environment kwargs"):
+            load_environment(**_ENV_ARGS, seed=123)
+
 
 class TestLoadEnvironmentDeterminism:
     def test_same_args_same_hash(self) -> None:
@@ -114,7 +118,7 @@ class TestLoadEnvironmentDeterminism:
 
     def test_different_args_different_hash(self) -> None:
         e1 = load_environment(**_ENV_ARGS)
-        e2 = load_environment(**{**_ENV_ARGS, "seed": 42})
+        e2 = load_environment(**{**_ENV_ARGS, "ds_seed": 42})
         assert e1.args_hash != e2.args_hash
 
     def test_args_digest_stable(self) -> None:

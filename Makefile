@@ -1,3 +1,5 @@
+.PHONY: fmt lint type test gen smoke gen-check ci gate gate-local
+
 fmt:  ; uv run ruff format .
 lint: ; uv run ruff check .
 type: ; uv run mypy --strict contracts runtime harness adapters judge envs

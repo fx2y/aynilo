@@ -51,6 +51,11 @@ class TestLoopScriptArgValidation:
         r = _run()
         assert r.returncode != 0
 
+    def test_missing_cfg_file_fails(self, tmp_path: Path) -> None:
+        missing = tmp_path / "nope.toml"
+        r = _run("--env", "myenv", "--cfg", str(missing), "--model", "m", "--dry-run")
+        assert r.returncode != 0
+
 
 class TestLoopScriptDryRun:
     def test_dry_run_exits_zero(self, tmp_path: Path) -> None:
@@ -123,13 +128,15 @@ class TestLoopScriptDryRun:
         assert d1 == d2
 
     def test_dry_run_different_n_different_digest(self, tmp_path: Path) -> None:
+        cfg = tmp_path / "env_args.toml"
+        cfg.write_text("[env.args]\nseed=0\nmax_turns=10\ntimeout_s=120\ntool_budget=64\n")
         out1 = tmp_path / "run1"
         out2 = tmp_path / "run2"
         _run(
             "--env",
             "e",
             "--cfg",
-            "c.toml",
+            str(cfg),
             "--model",
             "m",
             "--n",
@@ -142,11 +149,43 @@ class TestLoopScriptDryRun:
             "--env",
             "e",
             "--cfg",
-            "c.toml",
+            str(cfg),
             "--model",
             "m",
             "--n",
             "99",
+            "--out-dir",
+            str(out2),
+            "--dry-run",
+        )
+        d1 = (out1 / "args_digest.txt").read_text().strip()
+        d2 = (out2 / "args_digest.txt").read_text().strip()
+        assert d1 != d2
+
+    def test_dry_run_cfg_content_change_changes_digest(self, tmp_path: Path) -> None:
+        cfg = tmp_path / "env_args.toml"
+        cfg.write_text("[env.args]\nseed=0\nmax_turns=10\ntimeout_s=120\ntool_budget=64\n")
+        out1 = tmp_path / "run1"
+        out2 = tmp_path / "run2"
+        _run(
+            "--env",
+            "e",
+            "--cfg",
+            str(cfg),
+            "--model",
+            "m",
+            "--out-dir",
+            str(out1),
+            "--dry-run",
+        )
+        cfg.write_text("[env.args]\nseed=1\nmax_turns=10\ntimeout_s=120\ntool_budget=64\n")
+        _run(
+            "--env",
+            "e",
+            "--cfg",
+            str(cfg),
+            "--model",
+            "m",
             "--out-dir",
             str(out2),
             "--dry-run",

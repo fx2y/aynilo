@@ -46,6 +46,20 @@ def _args_digest(args: dict[str, Any]) -> str:
     return hashlib.sha256(canon.encode()).hexdigest()[:16]
 
 
+def _partition_prefixed_kwargs(
+    kwargs: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Split kwargs by ds_/te_/rs_ prefixes; reject unknown keys."""
+    unknown = sorted(k for k in kwargs if not k.startswith(("ds_", "te_", "rs_")))
+    if unknown:
+        keys = ", ".join(unknown)
+        raise ValueError(f"Unknown load_environment kwargs (expected ds_/te_/rs_ prefix): {keys}")
+    ds_kw = {k[3:]: v for k, v in kwargs.items() if k.startswith("ds_")}
+    te_kw = {k[3:]: v for k, v in kwargs.items() if k.startswith("te_")}
+    rs_kw = {k[3:]: v for k, v in kwargs.items() if k.startswith("rs_")}
+    return ds_kw, te_kw, rs_kw
+
+
 def load_environment(
     *,
     dataset_source: str,
@@ -64,10 +78,7 @@ def load_environment(
         "rollout_sink": rollout_sink,
         **kwargs,
     }
-    # Delegate kwargs by prefix to each factory (ds_*, te_*, rs_*, or shared)
-    ds_kw = {k[3:]: v for k, v in kwargs.items() if k.startswith("ds_")}
-    te_kw = {k[3:]: v for k, v in kwargs.items() if k.startswith("te_")}
-    rs_kw = {k[3:]: v for k, v in kwargs.items() if k.startswith("rs_")}
+    ds_kw, te_kw, rs_kw = _partition_prefixed_kwargs(kwargs)
     ds: DatasetSource = get_dataset_source(dataset_source, **ds_kw)
     te: ToolExecutor = get_tool_executor(tool_executor, **te_kw)
     rs: RolloutSink = get_rollout_sink(rollout_sink, **rs_kw)

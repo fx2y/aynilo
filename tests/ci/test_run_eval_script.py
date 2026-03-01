@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -90,6 +91,28 @@ class TestRunEvalScript:
             cwd=tmp_path,
         )
         assert "DIFF_PATH=eval_reports/run42/step200_diff.json" in r.stdout
+
+    def test_dry_run_writes_stub_report(self, tmp_path: Path) -> None:
+        r = _run(
+            [
+                "--model",
+                "org/model",
+                "--run-id",
+                "run42",
+                "--step",
+                "step200",
+                "--reports-dir",
+                "eval_reports",
+                "--dry-run",
+            ],
+            cwd=tmp_path,
+        )
+        assert r.returncode == 0
+        report = tmp_path / "eval_reports" / "run42" / "step200.json"
+        assert report.exists()
+        payload = json.loads(report.read_text())
+        assert payload["model"] == "org/model"
+        assert payload["score"] == 0.0
 
 
 class TestReportPathConvention:

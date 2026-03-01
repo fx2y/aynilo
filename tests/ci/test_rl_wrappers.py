@@ -69,6 +69,21 @@ class TestRlRunScript:
         digest2 = next(ln for ln in r2.stdout.splitlines() if ln.startswith("cfg_digest="))
         assert digest1 == digest2
 
+    def test_override_changes_digest(self, tmp_path: Path) -> None:
+        ov = tmp_path / "override.toml"
+        ov.write_text("[training]\nmax_steps = 2\n")
+        base = _run(_RL_RUN, ["--dry-run"])
+        with_ov = _run(_RL_RUN, ["--dry-run", "--override", str(ov)])
+        d_base = next(ln for ln in base.stdout.splitlines() if ln.startswith("cfg_digest="))
+        d_ov = next(ln for ln in with_ov.stdout.splitlines() if ln.startswith("cfg_digest="))
+        assert d_base != d_ov
+
+    def test_missing_override_fails(self, tmp_path: Path) -> None:
+        missing = tmp_path / "missing.toml"
+        r = _run(_RL_RUN, ["--dry-run", "--override", str(missing)])
+        assert r.returncode == 1
+        assert "override not found" in r.stderr
+
 
 class TestRlSplitScript:
     def test_script_exists(self) -> None:
@@ -114,3 +129,18 @@ class TestRlSplitScript:
         d_run = next(ln for ln in r_run.stdout.splitlines() if ln.startswith("cfg_digest="))
         d_split = next(ln for ln in r_split.stdout.splitlines() if ln.startswith("cfg_digest="))
         assert d_run == d_split
+
+    def test_same_overrides_same_digest_as_rl_run(self, tmp_path: Path) -> None:
+        ov = tmp_path / "override.toml"
+        ov.write_text("[training]\nmax_steps = 3\n")
+        r_run = _run(_RL_RUN, ["--dry-run", "--override", str(ov)])
+        r_split = _run(_RL_SPLIT, ["--dry-run", "--override", str(ov)])
+        d_run = next(ln for ln in r_run.stdout.splitlines() if ln.startswith("cfg_digest="))
+        d_split = next(ln for ln in r_split.stdout.splitlines() if ln.startswith("cfg_digest="))
+        assert d_run == d_split
+
+    def test_missing_override_fails(self, tmp_path: Path) -> None:
+        missing = tmp_path / "missing.toml"
+        r = _run(_RL_SPLIT, ["--dry-run", "--override", str(missing)])
+        assert r.returncode == 1
+        assert "override not found" in r.stderr

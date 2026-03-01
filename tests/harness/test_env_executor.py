@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import anyio
 import pytest
 
 from contracts.task import TaskSpec
@@ -110,3 +111,41 @@ class TestSandboxExecutorExecution:
         await exe.execute("e1", ["cmd"], env={}, timeout_s=5)
         await exe.close()
         await exe.close()  # must not raise
+
+    async def test_execute_timeout_terminates_sandbox(self) -> None:
+        terminated = [False]
+
+        class _SlowProcess:
+            def __init__(self) -> None:
+                self.stdout = self._never()
+                self.stderr = self._never()
+
+            async def _never(self):
+                while True:
+                    await anyio.sleep(10)
+                    yield b""
+
+            async def wait(self) -> int:
+                await anyio.sleep(10)
+                return 0
+
+            async def poll(self) -> int | None:
+                return None
+
+        class _SlowSandbox(MockSandbox):
+            async def exec(self, cmd, timeout_s, env):  # type: ignore[override]
+                return _SlowProcess()
+
+            async def terminate(self) -> None:
+                terminated[0] = True
+
+        class _SlowProvider(MockProvider):
+            async def create(self, task) -> _SlowSandbox:  # type: ignore[override]
+                return _SlowSandbox()
+
+        exe = SandboxExecutor(_SlowProvider(), _BASE_TASK)
+        code, out, err = await exe.execute("e1", ["sleep", "999"], env={}, timeout_s=1)
+        assert code == -1
+        assert out == ""
+        assert "timeout after 1s" in err
+        assert terminated[0]

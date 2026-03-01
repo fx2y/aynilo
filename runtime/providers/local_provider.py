@@ -29,17 +29,48 @@ class LocalProcess:
     stdout: AsyncIterator[bytes]
     stderr: AsyncIterator[bytes]
 
-    def __init__(self, proc: asyncio.subprocess.Process) -> None:
+    def __init__(self, proc: asyncio.subprocess.Process, timeout_s: int) -> None:
         self._proc = proc
+        self._timeout_s = timeout_s
+        self._timed_out = False
+        self._timeout_task: asyncio.Task[None] | None = None
+        if timeout_s > 0:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None:
+                self._timeout_task = loop.create_task(self._kill_after_timeout())
         self.stdout = read_asyncio_stream(proc.stdout)
         self.stderr = read_asyncio_stream(proc.stderr)
 
+    async def _kill_after_timeout(self) -> None:
+        await asyncio.sleep(self._timeout_s)
+        if self._proc.returncode is None:
+            self._timed_out = True
+            self._proc.kill()
+
+    def _cancel_timeout_task(self) -> None:
+        if self._timeout_task is not None and not self._timeout_task.done():
+            self._timeout_task.cancel()
+        self._timeout_task = None
+
     async def wait(self) -> int:
-        code = await self._proc.wait()
+        try:
+            code = await self._proc.wait()
+        finally:
+            self._cancel_timeout_task()
+        if self._timed_out:
+            return 124
         return code if code is not None else -1
 
     async def poll(self) -> int | None:
-        return self._proc.returncode
+        code = self._proc.returncode
+        if code is not None:
+            self._cancel_timeout_task()
+            if self._timed_out:
+                return 124
+        return code
 
 
 class LocalSandbox:
@@ -66,7 +97,7 @@ class LocalSandbox:
             stdout=asproc.PIPE,
             stderr=asproc.PIPE,
         )
-        return LocalProcess(proc)
+        return LocalProcess(proc, timeout_s=timeout_s)
 
     async def terminate(self) -> None:
         """Kill container best-effort; non-fatal if already stopped."""

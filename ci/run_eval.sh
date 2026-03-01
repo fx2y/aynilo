@@ -10,7 +10,7 @@
 #   --step STEP             Checkpoint step label (default: latest)
 #   --baseline PATH         Baseline report for gate comparison (optional)
 #   --reports-dir DIR       Report root directory (default: eval_reports)
-#   --dry-run               Print commands without executing
+#   --dry-run               Print commands; emit deterministic stub report JSON
 #
 # Report path convention: eval_reports/<run_id>/<step>.json  (C5.W4.T2)
 # Diff   path convention: eval_reports/<run_id>/<step>_diff.json
@@ -26,6 +26,26 @@ STEP="latest"
 BASELINE=""
 REPORTS_DIR="eval_reports"
 DRY_RUN="false"
+
+write_dry_run_report() {
+    local report_path="$1"
+    local model="$2"
+    cat > "$report_path" <<EOF
+{
+  "advantage_ratio": -1.0,
+  "config_hash": "",
+  "cost_usd": 0.0,
+  "env_hash": "",
+  "latency_s": 0.0,
+  "model": "$model",
+  "rollout_count": 0,
+  "score": 0.0,
+  "score_per_dollar": 0.0,
+  "score_per_sec": 0.0,
+  "ts": "1970-01-01T00:00:00+00:00"
+}
+EOF
+}
 
 # Parse args
 while [[ $# -gt 0 ]]; do
@@ -76,6 +96,8 @@ fi
 
 if [[ "$DRY_RUN" == "true" ]]; then
     echo "DRY RUN: ${EVAL_CMD[*]}"
+    write_dry_run_report "$REPORT_PATH" "$MODEL"
+    echo "DRY_RUN_REPORT_WRITTEN=${REPORT_PATH}"
 else
     "${EVAL_CMD[@]}"
 fi

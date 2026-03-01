@@ -30,15 +30,10 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - run: uv python install
       - run: uv sync --locked
-      - name: Run eval (dry-run; real model required in live env)
-        run: bash ci/run_eval.sh --model dummy --dry-run
-      - name: Gate vs baseline (skip if no baseline)
-        run: |
-          if [ -f ci/baseline.json ]; then
-            python -m tools.metric_gate ci/report.json ci/baseline.json --out ci/gate_diff.json
-          else
-            echo "No baseline; skipping gate comparison."
-          fi
+      - name: Run eval (dry-run path check + deterministic report stub)
+        run: bash ci/run_eval.sh --model dummy --run-id ci_gate --step pr --reports-dir eval_reports --dry-run
+      - name: Gate vs last_good baseline
+        run: uv run python tools/metric_gate.py eval_reports/ci_gate/pr.json ci/baseline_last_good.json --out eval_reports/ci_gate/pr_diff.json
       - name: Upload eval report
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,4 +41,3 @@ jobs:
           name: eval-report-${{ github.sha }}
           path: eval_reports/
           if-no-files-found: ignore
-

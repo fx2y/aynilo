@@ -94,7 +94,7 @@ class TestRunGateValidation:
         assert any("score" in f for f in failures)
 
     def test_valid_reports_proceed_to_comparison(self) -> None:
-        passed, failures, diffs = run_gate(_GOOD, _GOOD)
+        passed, _failures, diffs = run_gate(_GOOD, _GOOD)
         assert passed
         assert "score" in diffs
 

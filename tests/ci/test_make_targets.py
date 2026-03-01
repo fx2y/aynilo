@@ -34,6 +34,23 @@ class TestMakefileTargetsDefined:
         content = MAKEFILE.read_text()
         assert "ci:" in content, "Makefile must define 'ci' target"
 
+    def test_ci_target_is_phony(self) -> None:
+        content = MAKEFILE.read_text()
+        phony_lines = [line for line in content.splitlines() if line.startswith(".PHONY:")]
+        assert phony_lines
+        assert " ci" in f" {phony_lines[0]}"
+
+    def test_make_ci_not_shadowed_by_ci_dir(self) -> None:
+        r = subprocess.run(
+            ["make", "ci", "-n"],
+            capture_output=True,
+            text=True,
+            cwd=MAKEFILE.parent,
+        )
+        assert r.returncode == 0
+        assert "up to date" not in r.stdout
+        assert "ruff" in r.stdout
+
 
 class TestGateLocalMatchesCI:
     """Developer local gate decision matches CI on same inputs (done_criteria)."""
