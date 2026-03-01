@@ -33,27 +33,27 @@ class TestLintTaskManifest:
 
     def test_result_has_required_keys(self) -> None:
         res = lint_task(FIXTURES / "smoke_ok", skip_build=True)
-        for key in ("root", "passed", "stage", "logs"):
+        for key in ("root", "passed", "stage", "logs", "stdout_tail", "stderr_tail"):
             assert key in res
 
 
 class TestRunOracle:
     def test_no_solution_sh_passes(self, tmp_path: Path) -> None:
-        ok, _ = run_oracle(tmp_path)
+        ok, _, _ = run_oracle(tmp_path)
         assert ok
 
     def test_solution_passes(self) -> None:
-        ok, _ = run_oracle(FIXTURES / "smoke_ok")
+        ok, _, _ = run_oracle(FIXTURES / "smoke_ok")
         assert ok
 
     def test_solution_fails(self) -> None:
-        ok, _ = run_oracle(FIXTURES / "oracle_fails")
+        ok, _, _ = run_oracle(FIXTURES / "oracle_fails")
         assert not ok
 
 
 class TestRunTaskTests:
     def test_run_tests_sh_passes(self) -> None:
-        ok, _ = run_task_tests(FIXTURES / "smoke_ok")
+        ok, _, _ = run_task_tests(FIXTURES / "smoke_ok")
         assert ok
 
     def test_no_run_tests_fallback_pytest(self, tmp_path: Path) -> None:

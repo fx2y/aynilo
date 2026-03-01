@@ -34,9 +34,9 @@ class RunStatus(StrEnum):
 
 
 class ResourceSpec(Model):
-    cpu: float = 1.0
-    memory_mb: int = 512
-    gpu: int = 0
+    cpu: float = Field(default=1.0, gt=0, description="CPU units; must be positive")
+    memory_mb: int = Field(default=512, gt=0, description="Memory in MiB; must be positive")
+    gpu: int = Field(default=0, ge=0, description="GPU count; 0 = no GPU")
 
 
 class MountSpec(Model):
@@ -57,9 +57,9 @@ class ArtifactRef(Model):
 
 
 class BudgetSpec(Model):
-    max_tokens: int = 0  # 0 = unlimited
-    max_cost_usd: float = 0.0
-    max_steps: int = 0
+    max_tokens: int = Field(default=0, ge=0, description="0 = unlimited")
+    max_cost_usd: float = Field(default=0.0, ge=0.0, description="0.0 = unlimited")
+    max_steps: int = Field(default=0, ge=0, description="0 = unlimited")
 
 
 class TraceMeta(Model):

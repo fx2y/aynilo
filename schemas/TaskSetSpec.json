@@ -5,16 +5,22 @@
       "properties": {
         "max_cost_usd": {
           "default": 0.0,
+          "description": "0.0 = unlimited",
+          "minimum": 0.0,
           "title": "Max Cost Usd",
           "type": "number"
         },
         "max_steps": {
           "default": 0,
+          "description": "0 = unlimited",
+          "minimum": 0,
           "title": "Max Steps",
           "type": "integer"
         },
         "max_tokens": {
           "default": 0,
+          "description": "0 = unlimited",
+          "minimum": 0,
           "title": "Max Tokens",
           "type": "integer"
         }
@@ -28,11 +34,15 @@
       "properties": {
         "concurrency": {
           "default": 1,
+          "description": "Parallel tasks; min 1",
+          "minimum": 1,
           "title": "Concurrency",
           "type": "integer"
         },
         "max_tasks": {
           "default": 0,
+          "description": "0 = unlimited",
+          "minimum": 0,
           "title": "Max Tasks",
           "type": "integer"
         },
@@ -40,6 +50,7 @@
           "items": {
             "type": "integer"
           },
+          "minItems": 1,
           "title": "Seeds",
           "type": "array"
         }

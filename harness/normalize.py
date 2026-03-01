@@ -9,18 +9,24 @@ def trace_row_from_event(
     event: dict[str, Any],
     *,
     step: int,
-    task_id: str,
-    task_version: str,
     agent_id: str,
     model_id: str,
+    task_id: str = "",
+    task_version: str = "",
 ) -> dict[str, Any]:
     """Map one Harbor event dict to a normalized trace row.
 
-    Required fields always present; raw event fields preserved under 'raw'.
+    Event fields task_id/task_version take priority over params (C2.W3.T6).
+    Raises ValueError if task_id absent from both event and fallback param.
+    Full event preserved under 'raw'; zero-drop behavior (C2.W3.T5).
     """
+    ev_task_id = str(event.get("task_id") or task_id)
+    ev_task_version = str(event.get("task_version") or task_version)
+    if not ev_task_id:
+        raise ValueError(f"step {step}: event missing 'task_id' and no fallback provided")
     return {
-        "task_id": task_id,
-        "task_version": task_version,
+        "task_id": ev_task_id,
+        "task_version": ev_task_version,
         "agent_id": agent_id,
         "model_id": model_id,
         "step": step,
@@ -28,26 +34,30 @@ def trace_row_from_event(
         "out_ref": event.get("out_ref"),
         "reward": event.get("reward"),
         "judge": event.get("judge"),  # C3 additive: judge verdict payload
+        "raw": event,  # C2.W3.T5: full event preserved; zero-drop
     }
 
 
 def normalize_harbor_run(
     raw_events: list[dict[str, Any]],
     *,
-    task_id: str,
-    task_version: str,
     agent_id: str,
     model_id: str,
+    task_id: str = "",
+    task_version: str = "",
 ) -> list[dict[str, Any]]:
-    """Convert raw Harbor event list to normalized trace rows (stable step indices)."""
+    """Convert raw Harbor event list to normalized trace rows (stable step indices).
+
+    task_id/task_version are fallbacks; event fields take priority (C2.W3.T6).
+    """
     return [
         trace_row_from_event(
             ev,
             step=i,
-            task_id=task_id,
-            task_version=task_version,
             agent_id=agent_id,
             model_id=model_id,
+            task_id=task_id,
+            task_version=task_version,
         )
         for i, ev in enumerate(raw_events)
     ]

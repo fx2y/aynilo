@@ -95,3 +95,44 @@ class TestLLMJudge:
     def test_stdev_in_details(self) -> None:
         verdict = self._run(StubJudgeAdapter(_GOOD_JSON), _CFG)
         assert "score_stdev" in verdict.details  # type: ignore[union-attr]
+
+
+class TestParseLlmVerdictStrictSchema:
+    """C3.W3.T5: deep type/size validation on evidence/tags/rationale."""
+
+    def test_rationale_must_be_string(self) -> None:
+        j = '{"score":1.0,"rationale_short":123,"evidence":[],"tags":[]}'
+        with pytest.raises(ValueError, match="rationale_short"):
+            parse_llm_verdict(j)
+
+    def test_rationale_too_long_raises(self) -> None:
+        long_rationale = "x" * 2001
+        j = f'{{"score":1.0,"rationale_short":"{long_rationale}","evidence":[],"tags":[]}}'
+        with pytest.raises(ValueError, match="2000"):
+            parse_llm_verdict(j)
+
+    def test_evidence_must_be_list(self) -> None:
+        j = '{"score":1.0,"rationale_short":"ok","evidence":"bad","tags":[]}'
+        with pytest.raises(ValueError, match="evidence"):
+            parse_llm_verdict(j)
+
+    def test_evidence_items_must_be_dicts(self) -> None:
+        j = '{"score":1.0,"rationale_short":"ok","evidence":["not_a_dict"],"tags":[]}'
+        with pytest.raises(ValueError, match="evidence"):
+            parse_llm_verdict(j)
+
+    def test_tags_must_be_list(self) -> None:
+        j = '{"score":1.0,"rationale_short":"ok","evidence":[],"tags":{"x":1}}'
+        with pytest.raises(ValueError, match="tags"):
+            parse_llm_verdict(j)
+
+    def test_tags_items_must_be_strings(self) -> None:
+        j = '{"score":1.0,"rationale_short":"ok","evidence":[],"tags":[1,2,3]}'
+        with pytest.raises(ValueError, match="tags"):
+            parse_llm_verdict(j)
+
+    def test_valid_with_evidence_and_tags(self) -> None:
+        j = '{"score":0.5,"rationale_short":"partial","evidence":[{"key":"val"}],"tags":["tag1"]}'
+        data = parse_llm_verdict(j)
+        assert data["score"] == 0.5
+        assert data["tags"] == ["tag1"]

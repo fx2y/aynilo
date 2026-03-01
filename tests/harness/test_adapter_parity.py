@@ -79,3 +79,39 @@ class TestRunParityExperiment:
         with patch("adapters._template.parity._tb_resolved_rate", return_value=0.0):
             report = run_parity_experiment("x", tmp_path, seeds=(0,))
         assert report.dataset_path == str(tmp_path)
+
+
+class TestTbResolvedRateFailLoud:
+    """C2.W5.T4: _tb_resolved_rate must raise ParityParseError, not return 0."""
+
+    def test_parse_error_on_bad_stdout(self, tmp_path: Path) -> None:
+        from unittest.mock import MagicMock, patch
+
+        from adapters._template.parity import ParityParseError, _tb_resolved_rate
+
+        mock_proc = MagicMock()
+        mock_proc.returncode = 0
+        mock_proc.stdout = "no resolved line here\nsome other output\n"
+        mock_proc.stderr = ""
+
+        with (
+            patch("adapters._template.parity.subprocess.run", return_value=mock_proc),
+            pytest.raises(ParityParseError, match="resolved"),
+        ):
+            _tb_resolved_rate(tmp_path, seed=0)
+
+    def test_parse_error_on_tb_failure(self, tmp_path: Path) -> None:
+        from unittest.mock import MagicMock, patch
+
+        from adapters._template.parity import ParityParseError, _tb_resolved_rate
+
+        mock_proc = MagicMock()
+        mock_proc.returncode = 1
+        mock_proc.stdout = ""
+        mock_proc.stderr = "tb: command not found"
+
+        with (
+            patch("adapters._template.parity.subprocess.run", return_value=mock_proc),
+            pytest.raises(ParityParseError),
+        ):
+            _tb_resolved_rate(tmp_path, seed=0)

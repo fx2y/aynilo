@@ -40,6 +40,31 @@ def parse_llm_verdict(raw: str) -> dict[str, object]:
     if not (0.0 <= float(score) <= 1.0):
         raise ValueError(f"'score' must be in [0, 1]; got {score}")
 
+    # C3.W3.T5: deep type + size validation on remaining required fields.
+    rationale_short = data.get("rationale_short")
+    if not isinstance(rationale_short, str):
+        raise ValueError(f"'rationale_short' must be str; got {type(rationale_short).__name__}")
+    if len(rationale_short) > 2000:
+        raise ValueError(f"'rationale_short' exceeds 2000 chars (got {len(rationale_short)})")
+
+    evidence = data.get("evidence")
+    if not isinstance(evidence, list):
+        raise ValueError(f"'evidence' must be a list; got {type(evidence).__name__}")
+    if len(evidence) > 50:
+        raise ValueError(f"'evidence' list exceeds 50 items (got {len(evidence)})")
+    for i, item in enumerate(evidence):
+        if not isinstance(item, dict):
+            raise ValueError(f"'evidence[{i}]' must be a dict; got {type(item).__name__}")
+
+    tags = data.get("tags")
+    if not isinstance(tags, list):
+        raise ValueError(f"'tags' must be a list; got {type(tags).__name__}")
+    if len(tags) > 50:
+        raise ValueError(f"'tags' list exceeds 50 items (got {len(tags)})")
+    for i, tag in enumerate(tags):
+        if not isinstance(tag, str):
+            raise ValueError(f"'tags[{i}]' must be str; got {type(tag).__name__}")
+
     return data
 
 

@@ -53,16 +53,22 @@
       "properties": {
         "cpu": {
           "default": 1.0,
+          "description": "CPU units; must be positive",
+          "exclusiveMinimum": 0,
           "title": "Cpu",
           "type": "number"
         },
         "gpu": {
           "default": 0,
+          "description": "GPU count; 0 = no GPU",
+          "minimum": 0,
           "title": "Gpu",
           "type": "integer"
         },
         "memory_mb": {
           "default": 512,
+          "description": "Memory in MiB; must be positive",
+          "exclusiveMinimum": 0,
           "title": "Memory Mb",
           "type": "integer"
         }

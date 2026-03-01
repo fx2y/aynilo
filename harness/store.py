@@ -21,20 +21,27 @@ class RunStore:
         return self.root / run_id
 
     def write_run_meta(self, run_id: str, meta: dict[str, Any]) -> Path:
-        """Create run dir layout + write run.json; idempotent on existing dirs."""
+        """Create run dir layout + write run.json + touch trace.jsonl; idempotent."""
         d = self.run_dir(run_id)
         d.mkdir(parents=True, exist_ok=True)
         (d / "raw").mkdir(exist_ok=True)
         (d / "artifacts").mkdir(exist_ok=True)
+        # C2.W3.T7: touch trace.jsonl at init so it always exists
+        trace = d / "trace.jsonl"
+        if not trace.exists():
+            trace.touch()
         path = d / "run.json"
         path.write_text(json.dumps(meta, indent=2, sort_keys=True))
         return path
 
     def write_raw_blob(self, run_id: str, name: str, content: str) -> Path:
-        """Write a raw Harbor blob into raw/<name>; returns written path."""
+        """Write a raw Harbor blob into raw/<name>; enforces basename (no traversal)."""
+        safe = Path(name).name  # C2.W3.T7: enforce basename; strips any path prefix
+        if safe != name or not safe:
+            raise ValueError(f"write_raw_blob name must be a plain filename; got {name!r}")
         d = self.run_dir(run_id) / "raw"
         d.mkdir(parents=True, exist_ok=True)
-        path = d / name
+        path = d / safe
         path.write_text(content)
         return path
 

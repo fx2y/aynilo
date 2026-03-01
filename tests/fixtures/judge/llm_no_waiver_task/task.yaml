@@ -1,0 +1,6 @@
+# Fixture: LLM judge without required waiver field.
+# load_task_judge_policy() must raise ValidationError on this file.
+judge:
+  type: llm
+  sentinel_set: sentinels/v1.jsonl
+  # waiver intentionally omitted to test fail-closed behavior (C3.W1.T4)

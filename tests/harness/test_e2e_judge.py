@@ -82,9 +82,31 @@ class TestWaiverGate:
         assert verdict.passed
 
     def test_load_llm_policy_from_task_yaml_with_waiver(self, tmp_path: Path) -> None:
+        (tmp_path / "sentinels").mkdir()
+        (tmp_path / "sentinels" / "v1.jsonl").write_text('{"task_id":"t","score":1.0}\n')
         (tmp_path / "task.yaml").write_text(
             "judge:\n  type: llm\n  waiver: 'open-ended'\n  sentinel_set: 'sentinels/v1.jsonl'\n"
         )
         policy = load_task_judge_policy(tmp_path)
         assert policy.type.value == "llm"
         assert policy.waiver == "open-ended"
+
+
+class TestCommittedFixtures:
+    """C3.W5.T4: complete committed fixture matrix (pass, fail, timeout, llm-no-waiver)."""
+
+    FIXTURES = Path(__file__).parent.parent / "fixtures" / "judge"
+
+    def test_committed_timeout_fixture(self) -> None:
+        """Committed timeout_task fixture produces TIMEOUT with short timeout_s."""
+        verdict = DeterministicJudge().run(self.FIXTURES / "timeout_task", timeout_s=1)
+        assert verdict.reason == JudgeReason.TIMEOUT
+        assert verdict.passed is False
+        assert verdict.score == 0.0
+
+    def test_committed_llm_no_waiver_raises_at_policy_load(self) -> None:
+        """Committed llm_no_waiver_task fixture fails closed at policy load (C3.W1.T4)."""
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="waiver"):
+            load_task_judge_policy(self.FIXTURES / "llm_no_waiver_task")

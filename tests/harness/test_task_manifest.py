@@ -68,6 +68,8 @@ class TestLoadTaskJudgePolicy:
         assert p.type == JudgeMode.DETERMINISTIC
 
     def test_llm_block_with_waiver_and_sentinel(self, tmp_path: Path) -> None:
+        (tmp_path / "sentinels").mkdir()
+        (tmp_path / "sentinels" / "v1.jsonl").write_text('{"task_id":"t","score":1.0}\n')
         (tmp_path / "task.yaml").write_text(
             "judge:\n  type: llm\n  waiver: 'open-ended'\n  sentinel_set: 'sentinels/v1.jsonl'\n"
         )
@@ -87,3 +89,47 @@ class TestLoadTaskJudgePolicy:
         (tmp_path / "task.yaml").write_text("judge:\n  type: llm\n  waiver: 'open-ended'\n")
         with pytest.raises(ValidationError, match="sentinel_set"):
             load_task_judge_policy(tmp_path)
+
+    def test_non_dict_judge_block_raises(self, tmp_path: Path) -> None:
+        """C3.W1.T4: non-dict judge block must raise, not silently default."""
+        (tmp_path / "task.yaml").write_text("judge: llm\n")
+        with pytest.raises(ValueError, match="mapping"):
+            load_task_judge_policy(tmp_path)
+
+    def test_sentinel_set_path_traversal_raises(self, tmp_path: Path) -> None:
+        """C3.W1.T5: sentinel_set with '..' must raise at parse time."""
+        with pytest.raises(ValidationError, match="relative"):
+            TaskJudgePolicy(
+                type=JudgeMode.LLM,
+                waiver="open-ended",
+                sentinel_set="../etc/passwd",
+            )
+
+    def test_sentinel_set_absolute_path_raises(self, tmp_path: Path) -> None:
+        """C3.W1.T5: absolute sentinel_set path must raise at parse time."""
+        with pytest.raises(ValidationError, match="relative"):
+            TaskJudgePolicy(
+                type=JudgeMode.LLM,
+                waiver="open-ended",
+                sentinel_set="/etc/passwd",
+            )
+
+    def test_sentinel_set_missing_file_raises(self, tmp_path: Path) -> None:
+        """C3.W1.T5: sentinel_set file must exist under task root."""
+        (tmp_path / "task.yaml").write_text(
+            "judge:\n  type: llm\n  waiver: 'open-ended'\n  sentinel_set: 'sentinels/missing.jsonl'\n"
+        )
+        with pytest.raises(FileNotFoundError, match="sentinel_set"):
+            load_task_judge_policy(tmp_path)
+
+    def test_sentinel_set_existing_file_accepted(self, tmp_path: Path) -> None:
+        """C3.W1.T5: sentinel_set file that exists under task root is accepted."""
+        sentinels_dir = tmp_path / "sentinels"
+        sentinels_dir.mkdir()
+        (sentinels_dir / "v1.jsonl").write_text('{"task_id":"t1","score":1.0}\n')
+        (tmp_path / "task.yaml").write_text(
+            "judge:\n  type: llm\n  waiver: 'open-ended'\n  sentinel_set: 'sentinels/v1.jsonl'\n"
+        )
+        p = load_task_judge_policy(tmp_path)
+        assert p.type == JudgeMode.LLM
+        assert p.sentinel_set == "sentinels/v1.jsonl"

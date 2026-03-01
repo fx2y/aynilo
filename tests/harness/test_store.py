@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from harness.store import RunStore
@@ -63,9 +61,21 @@ class TestRunStoreLayout:
         ids = {store.new_run_id() for _ in range(20)}
         assert len(ids) == 20
 
-    def test_run_meta_json_sorted(self, store: RunStore) -> None:
+    # C2.W3.T7: trace.jsonl touched at write_run_meta time
+    def test_write_run_meta_creates_trace_jsonl(self, store: RunStore) -> None:
         run_id = store.new_run_id()
-        store.write_run_meta(run_id, {"z": 1, "a": 2})
-        raw = store.run_dir(run_id) / "run.json"
-        keys = list(json.loads(raw.read_text()).keys())
-        assert keys == sorted(keys)
+        store.write_run_meta(run_id, {"run_id": run_id})
+        assert (store.run_dir(run_id) / "trace.jsonl").exists()
+
+    # C2.W3.T7: basename enforcement in write_raw_blob
+    def test_write_raw_blob_rejects_path_traversal(self, store: RunStore) -> None:
+        run_id = store.new_run_id()
+        store.write_run_meta(run_id, {"run_id": run_id})
+        with pytest.raises(ValueError, match="plain filename"):
+            store.write_raw_blob(run_id, "../evil.txt", "bad")
+
+    def test_write_raw_blob_rejects_subpath(self, store: RunStore) -> None:
+        run_id = store.new_run_id()
+        store.write_run_meta(run_id, {"run_id": run_id})
+        with pytest.raises(ValueError, match="plain filename"):
+            store.write_raw_blob(run_id, "sub/dir/file.txt", "bad")

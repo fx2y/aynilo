@@ -16,3 +16,8 @@ repos:
         entry: uv run python scripts/gen_schema.py
         language: system
         pass_filenames: false
+      - id: gen-examples
+        name: gen-examples
+        entry: uv run python scripts/gen_examples.py
+        language: system
+        pass_filenames: false

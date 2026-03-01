@@ -14,14 +14,12 @@ from judge.reasons import normalize_reason
 from judge.types import JudgeReason, JudgeVerdict
 
 _DEFAULT_TIMEOUT = 300
-_PYTEST_JUNIT_CMD = [
-    "python",
-    "-m",
-    "pytest",
-    "-q",
-    "--maxfail=1",
-    "--junitxml=artifacts/junit.xml",
-]
+_PYTEST_BASE_CMD = ["python", "-m", "pytest", "-q", "--maxfail=1"]
+
+
+def _pytest_cmd(artifacts_dir: Path) -> list[str]:
+    """Build pytest argv with junitxml bound to artifacts_dir (C3.W2.T5)."""
+    return [*_PYTEST_BASE_CMD, f"--junitxml={artifacts_dir / 'junit.xml'}"]
 
 
 class DeterministicJudge:
@@ -49,7 +47,7 @@ class DeterministicJudge:
             artifacts_dir = task_dir / "artifacts"
 
         run_tests = task_dir / "run-tests.sh"
-        cmd = ["bash", str(run_tests)] if run_tests.exists() else _PYTEST_JUNIT_CMD
+        cmd = ["bash", str(run_tests)] if run_tests.exists() else _pytest_cmd(artifacts_dir)
 
         timed_out = False
         env_error = False

@@ -1,9 +1,10 @@
-"""Tests: judge/artifacts.py - tail_log, write_repro, collect_judge_artifacts."""
+"""Tests: judge/artifacts.py - tail_log, write_repro, collect_judge_artifacts, ArtifactStore."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from judge.artifact_store import ArtifactStore
 from judge.artifacts import collect_judge_artifacts, tail_log, write_repro
 
 
@@ -90,3 +91,60 @@ class TestCollectJudgeArtifacts:
         for val in refs.values():
             assert isinstance(val, str)
             assert len(val) == 64  # sha256 hex
+
+    # C3.W2.T4: routing through content-addressed store
+    def test_artifact_store_receives_blobs(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path / "cas")
+        refs = collect_judge_artifacts(
+            tmp_path,
+            tmp_path / "artifacts",
+            stdout="hello world",
+            stderr="error output",
+            artifact_store=store,
+        )
+        for digest in refs.values():
+            assert store.contains(digest), f"ArtifactStore missing digest {digest!r}"
+
+    def test_artifact_store_get_roundtrip(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path / "cas")
+        content = b"test artifact content"
+        digest = store.put(content)
+        assert store.get(digest) == content
+        assert store.contains(digest)
+
+    def test_artifact_store_idempotent_put(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path / "cas")
+        content = b"same content twice"
+        d1 = store.put(content)
+        d2 = store.put(content)
+        assert d1 == d2
+
+
+class TestArtifactStore:
+    def test_put_and_get(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path)
+        data = b"hello artifact"
+        digest = store.put(data)
+        assert len(digest) == 64
+        assert store.get(digest) == data
+
+    def test_contains_after_put(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path)
+        digest = store.put(b"x")
+        assert store.contains(digest)
+
+    def test_not_contains_before_put(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path)
+        assert not store.contains("a" * 64)
+
+    def test_sharded_layout(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path)
+        digest = store.put(b"sharding test")
+        assert (tmp_path / digest[:2] / digest).exists()
+
+    def test_get_missing_raises(self, tmp_path: Path) -> None:
+        store = ArtifactStore(tmp_path)
+        import pytest
+
+        with pytest.raises(FileNotFoundError):
+            store.get("b" * 64)

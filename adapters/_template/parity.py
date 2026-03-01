@@ -25,23 +25,37 @@ class ParityReport(Model):
     per_seed: tuple[float, ...]
 
 
+class ParityParseError(ValueError):
+    """Raised when tb output cannot be parsed into a resolved rate."""
+
+
 def _tb_resolved_rate(tasks_path: Path, seed: int) -> float:
-    """Run `tb run --agent oracle --seed <seed>`; return fraction resolved."""
+    """Run `tb run --agent oracle --seed <seed>`; return fraction resolved.
+
+    Raises ParityParseError if tb is unavailable or output format is unexpected (C2.W5.T4).
+    """
     proc = subprocess.run(
         ["tb", "run", "--dataset-path", str(tasks_path), "--agent", "oracle", f"--seed={seed}"],
         text=True,
         capture_output=True,
         check=False,
     )
+    if proc.returncode != 0 and not proc.stdout:
+        raise ParityParseError(
+            f"tb run failed (exit {proc.returncode}); stderr: {proc.stderr[:500]!r}"
+        )
     # Parse stdout for "resolved: X/Y" pattern emitted by tb run
     for line in proc.stdout.splitlines():
         if "resolved:" in line.lower():
             parts = line.split(":")[-1].strip().split("/")
             if len(parts) == 2 and all(p.strip().isdigit() for p in parts):
                 n, d = int(parts[0].strip()), int(parts[1].strip())
-                return n / d if d else 0.0
-    # If tb not available or output format differs, return 0 (conservative)
-    return 0.0
+                if d == 0:
+                    raise ParityParseError(f"tb reported 0 total tasks for seed {seed}")
+                return n / d
+    raise ParityParseError(
+        f"tb output missing 'resolved: X/Y' for seed {seed}; got: {proc.stdout[:500]!r}"
+    )
 
 
 def run_parity_experiment(

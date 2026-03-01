@@ -5,16 +5,22 @@
       "properties": {
         "max_cost_usd": {
           "default": 0.0,
+          "description": "0.0 = unlimited",
+          "minimum": 0.0,
           "title": "Max Cost Usd",
           "type": "number"
         },
         "max_steps": {
           "default": 0,
+          "description": "0 = unlimited",
+          "minimum": 0,
           "title": "Max Steps",
           "type": "integer"
         },
         "max_tokens": {
           "default": 0,
+          "description": "0 = unlimited",
+          "minimum": 0,
           "title": "Max Tokens",
           "type": "integer"
         }
@@ -44,6 +50,10 @@
     },
     "provider": {
       "default": "local",
+      "enum": [
+        "local",
+        "modal"
+      ],
       "title": "Provider",
       "type": "string"
     },
@@ -60,6 +70,7 @@
     },
     "seed": {
       "default": 0,
+      "minimum": 0,
       "title": "Seed",
       "type": "integer"
     },
@@ -72,6 +83,11 @@
     },
     "trace_mode": {
       "default": "full",
+      "enum": [
+        "full",
+        "compact",
+        "none"
+      ],
       "title": "Trace Mode",
       "type": "string"
     }

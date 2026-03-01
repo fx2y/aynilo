@@ -23,6 +23,11 @@ def _populate(store: RunStore) -> str:
         "model_id": "gpt-4o",
         "seed": 0,
         "argv": ["harbor", "run", "-d", "tb@2.0"],
+        "cwd": "/workspace",
+        "harbor_version": "harbor 2.0.0",
+        "sanitized_env": {"PATH": "/usr/bin", "SECRET_KEY": "***"},
+        "image_refs": ["ghcr.io/aynilo/base@sha256:abc123"],
+        "task_refs": ["tb@2.0/task_001"],
     }
     store.write_run_meta(run_id, meta)
     return run_id
@@ -51,6 +56,27 @@ class TestResolveReplay:
         run_id = _populate(store)
         replay = resolve_replay(run_id, store)
         assert replay["argv"] == ["harbor", "run", "-d", "tb@2.0"]
+
+    # C2.W3.T8: full replay context
+    def test_replay_has_full_context(self, store: RunStore) -> None:
+        run_id = _populate(store)
+        replay = resolve_replay(run_id, store)
+        assert replay["cwd"] == "/workspace"
+        assert replay["harbor_version"] == "harbor 2.0.0"
+        assert replay["sanitized_env"] == {"PATH": "/usr/bin", "SECRET_KEY": "***"}
+        assert replay["image_refs"] == ["ghcr.io/aynilo/base@sha256:abc123"]
+        assert replay["task_refs"] == ["tb@2.0/task_001"]
+
+    def test_replay_missing_optional_fields_returns_none(self, store: RunStore) -> None:
+        """Older run.json without full context keys returns None for missing fields."""
+        run_id = store.new_run_id()
+        store.write_run_meta(
+            run_id, {"run_id": run_id, "dataset_ref": "tb@1.0", "agent_id": "a", "model_id": "m"}
+        )
+        replay = resolve_replay(run_id, store)
+        assert replay["cwd"] is None
+        assert replay["harbor_version"] is None
+        assert replay["image_refs"] is None
 
 
 class TestDiffTraceRows:
