@@ -78,18 +78,16 @@ class TestFlakeCheck:
 
 
 class TestResourceCheck:
-    def test_missing_oracle_returns_sentinel(self, tmp_path: Path) -> None:
-        # No oracle/run.sh → sentinel values, no violation
-        result = _run_resource_check(tmp_path, max_seconds=120.0)
-        assert result["passed"]
+    def test_missing_oracle_fails_in_strict_mode(self, tmp_path: Path) -> None:
+        result = _run_resource_check(tmp_path, max_seconds=120.0, strict=True)
+        assert not result["passed"]
+        assert result["stage"] == "resource"
         assert result["diagnostics"]["wallclock_s"] == _SENTINEL_MISSING  # type: ignore[index]
 
-    def test_negative_limit_fails_closed(self, tmp_path: Path) -> None:
-        # max_seconds=0 is invalid but shouldn't crash; sentinel path handles gracefully
-        result = _run_resource_check(tmp_path, max_seconds=0.001)
-        # Either passes (sentinel) or fails with structured output
-        assert "stage" in result
-        assert "passed" in result
+    def test_missing_oracle_legacy_mode_uses_sentinel(self, tmp_path: Path) -> None:
+        result = _run_resource_check(tmp_path, max_seconds=120.0, strict=False)
+        assert result["passed"]
+        assert result["diagnostics"]["wallclock_s"] == _SENTINEL_MISSING  # type: ignore[index]
 
 
 # ── Metadata check ────────────────────────────────────────────────────────────
@@ -132,7 +130,11 @@ class TestCheckTask:
         # lint fails at tests stage before reaching flake
         assert result["exit_code"] == _EXIT_LINT
 
-    def test_full_pass(self, tmp_path: Path) -> None:
+    def test_full_pass(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(
+            "tools.task_check._measure_oracle",
+            lambda _root, *, timeout: ({"wallclock_s": 0.1, "memory_mb": 16.0}, ""),
+        )
         root = _make_task(tmp_path)
         result = check_task(root, skip_build=True, flake_runs=2)
         assert result["passed"]
@@ -203,8 +205,14 @@ def test_fixture_matrix_failures(fixture: str, expected_exit: int) -> None:
 
 
 class TestTaskCheckReportSchema:
-    def test_report_validates_against_contract(self, tmp_path: Path) -> None:
+    def test_report_validates_against_contract(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """check_task output must parse into TaskCheckReport without error."""
+        monkeypatch.setattr(
+            "tools.task_check._measure_oracle",
+            lambda _root, *, timeout: ({"wallclock_s": 0.1, "memory_mb": 16.0}, ""),
+        )
         root = _make_task(tmp_path)
         raw = check_task(root, skip_build=True, flake_runs=2)
         report = TaskCheckReport.model_validate(raw)

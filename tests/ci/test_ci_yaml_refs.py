@@ -33,24 +33,11 @@ class TestCIYamlStructure:
             needs = [needs]
         assert "test" in needs
 
-    def test_gate_has_eval_step(self) -> None:
+    def test_gate_runs_c7_aggregate_target(self) -> None:
         ci = _load()
         steps = ci["jobs"]["gate"]["steps"]
         cmds = [s.get("run", "") for s in steps if "run" in s]
-        assert any("run_eval.sh" in cmd or "vf-eval" in cmd for cmd in cmds)
-        eval_cmd = next(cmd for cmd in cmds if "run_eval.sh" in cmd)
-        assert "--run-id ci_gate" in eval_cmd
-        assert "--step pr" in eval_cmd
-        assert "--reports-dir eval_reports" in eval_cmd
-
-    def test_gate_has_metric_gate_step(self) -> None:
-        ci = _load()
-        steps = ci["jobs"]["gate"]["steps"]
-        cmds = [s.get("run", "") for s in steps if "run" in s]
-        assert any("metric_gate" in cmd for cmd in cmds)
-        gate_cmd = next(cmd for cmd in cmds if "metric_gate" in cmd)
-        assert "eval_reports/ci_gate/pr.json" in gate_cmd
-        assert "ci/baseline_last_good.json" in gate_cmd
+        assert any("make c7-gate" in cmd for cmd in cmds)
 
     def test_gate_uploads_artifact(self) -> None:
         ci = _load()

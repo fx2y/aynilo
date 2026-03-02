@@ -40,12 +40,23 @@ def _structured_failure(
 
 
 def run_oracle(root: Path) -> tuple[bool, str, str]:
-    """Run solution.sh; return (passed, stdout_tail, stderr_tail). Skip if no solution.sh."""
-    script = root / "solution.sh"
+    """Run oracle script with strict-first contract.
+
+    Order:
+      1) oracle/run.sh  (strict Harbor contract)
+      2) solution.sh    (legacy TB fallback)
+      3) no oracle      (legacy skip only when strict tests contract is absent)
+    """
+    strict_tests = (root / "tests" / "test.sh").exists()
+    script = root / "oracle" / "run.sh"
     if not script.exists():
+        script = root / "solution.sh"
+    if not script.exists():
+        if strict_tests:
+            return False, "", "missing required oracle/run.sh for strict task contract"
         return True, "", ""
     proc = subprocess.run(
-        ["bash", "solution.sh"],
+        ["bash", str(script.relative_to(root))],
         cwd=str(root),
         text=True,
         capture_output=True,

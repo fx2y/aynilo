@@ -1,4 +1,4 @@
-.PHONY: fmt lint type test gen smoke gen-check ci gate gate-local tutorial-check tutorial-signoff c6-gate
+.PHONY: fmt lint type test gen smoke gen-check ci gate gate-local tutorial-check tutorial-signoff c6-gate c7-gate
 
 fmt:  ; uv run ruff format .
 lint: ; uv run ruff check .
@@ -26,6 +26,16 @@ c6-gate:
 	@echo "[c6-gate] step=typecheck"; cd apps/ops-ui && pnpm typecheck || (echo "[c6-gate] FAIL step=typecheck"; exit 1)
 	@if [ "$(E2E)" = "1" ]; then echo "[c6-gate] step=e2e"; cd apps/ops-ui && pnpm test:e2e || (echo "[c6-gate] FAIL step=e2e"; exit 1); fi
 	@echo "[c6-gate] PASS all checks"
+
+# C7.G4: single aggregate cycle gate (C7.G1/G2/G3 + promotion path check).
+# Usage: make c7-gate
+c7-gate:
+	@echo "[c7-gate] step=quality"; uv run pytest -q tests/harness/test_task_scaffold.py tests/harness/test_task_lint.py tests/harness/test_task_check.py || (echo "[c7-gate] FAIL step=quality"; exit 1)
+	@echo "[c7-gate] step=registry"; uv run pytest -q tests/harness/test_dataset_add.py || (echo "[c7-gate] FAIL step=registry"; exit 1)
+	@echo "[c7-gate] step=repro-export"; uv run pytest -q tests/harness/test_failure_mine.py tests/harness/test_repro_cli.py tests/harness/test_export_rollouts.py tests/ci/test_rl_wrappers.py || (echo "[c7-gate] FAIL step=repro-export"; exit 1)
+	@echo "[c7-gate] step=promotion-report"; bash ci/run_eval.sh --model dummy --run-id c7_gate --step pr --reports-dir eval_reports --dry-run || (echo "[c7-gate] FAIL step=promotion-report"; exit 1)
+	@echo "[c7-gate] step=promotion-gate"; $(MAKE) gate-local NEW=eval_reports/c7_gate/pr.json BASE=ci/baseline_last_good.json OUT=artifacts/c7_gate_diff.json || (echo "[c7-gate] FAIL step=promotion-gate"; exit 1)
+	@echo "[c7-gate] PASS all checks"
 
 # C5.W4.T7: tutorial coherence + executable runbook checker.
 tutorial-check:   ; uv run python tools/tutorial_guard.py --db spec-0/03-tutorial.sqlite --summary .tmp/tutorial_guard/check.json

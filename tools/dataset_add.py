@@ -264,6 +264,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--smoke", action="store_true", help="Run harbor smoke (requires harbor CLI)")
     p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate+render update but do not write registry file",
+    )
+    p.add_argument(
         "--skip-task-path-check",
         action="store_true",
         help="Skip task path existence check (for remote paths)",
@@ -280,11 +285,8 @@ def main(argv: list[str] | None = None) -> int:
         task_metrics: list[MetricDef] | None = None
         task_meta_path = Path(args.task) / "metadata.json"
         if task_meta_path.exists():
-            try:
-                meta = load_task_metadata(Path(args.task))
-                task_metrics = list(meta.metrics)
-            except Exception:
-                pass  # Use default metrics; metadata validation is separate stage
+            meta = load_task_metadata(Path(args.task))
+            task_metrics = list(meta.metrics)
 
         updated = add_dataset_entry(
             registry_path,
@@ -295,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
             bump=args.bump,
             check_task_path=not args.skip_task_path_check,
         )
-    except ValueError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
@@ -304,6 +306,11 @@ def main(argv: list[str] | None = None) -> int:
         assert entry is not None
         smoke_result = smoke_dataset_registry(entry, dry_run=True)
         print(f"[smoke] argv: {' '.join(smoke_result['argv'])}")
+
+    if args.dry_run:
+        entry = updated.get_entry(args.dataset)
+        print(f"DRY-RUN: {args.dataset}@{entry.version if entry else '?'} → {registry_path}")
+        return 0
 
     save_registry(updated, registry_path)
     entry = updated.get_entry(args.dataset)

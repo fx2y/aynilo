@@ -281,6 +281,43 @@ class TestDatasetAddCLI:
         assert entry is not None
         assert entry.version == "1.1"
 
+    def test_dry_run_does_not_write_registry(self, tmp_path: Path) -> None:
+        task = tmp_path / "t"
+        task.mkdir()
+        reg = tmp_path / "r.json"
+        r = _run(
+            [
+                "--registry",
+                str(reg),
+                "--task",
+                str(task),
+                "--dataset",
+                "ds",
+                "--dry-run",
+            ]
+        )
+        assert r.returncode == 0
+        assert not reg.exists()
+        assert "DRY-RUN" in r.stdout
+
+    def test_invalid_metadata_fails_closed(self, tmp_path: Path) -> None:
+        task = tmp_path / "t"
+        task.mkdir()
+        (task / "metadata.json").write_text("{bad json")
+        reg = tmp_path / "r.json"
+        r = _run(
+            [
+                "--registry",
+                str(reg),
+                "--task",
+                str(task),
+                "--dataset",
+                "ds",
+            ]
+        )
+        assert r.returncode == 1
+        assert "ERROR" in r.stderr
+
 
 # ── Registry model contract tests (C7.W3.T1) ─────────────────────────────────
 

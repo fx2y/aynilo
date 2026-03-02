@@ -34,6 +34,15 @@ class TestMakefileTargetsDefined:
         content = MAKEFILE.read_text()
         assert "ci:" in content, "Makefile must define 'ci' target"
 
+    def test_c7_gate_target_exists(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "c7-gate:" in content, "Makefile must define 'c7-gate' target"
+
+    def test_c7_gate_reuses_gate_local_path(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "c7-gate" in content
+        assert "gate-local" in content
+
     def test_tutorial_targets_exist(self) -> None:
         content = MAKEFILE.read_text()
         assert "tutorial-check" in content

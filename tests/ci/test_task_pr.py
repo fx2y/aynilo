@@ -540,6 +540,21 @@ class TestArtifactSummary:
         assert path.exists()
         assert json.loads(path.read_text())["summary_digest"] == manifest["summary_digest"]
 
+    def test_task_tree_digest_changes_when_file_content_changes(self, tmp_path: Path) -> None:
+        from tools.task_pr import build_artifact_summary
+
+        plan, results = _make_plan(tmp_path)
+        task_root = Path(plan.task_paths[0])  # type: ignore[attr-defined]
+        task_root.mkdir(parents=True, exist_ok=True)
+        target = task_root / "README.md"
+        target.write_text("v1", encoding="utf-8")
+        m1 = build_artifact_summary(plan, results)  # type: ignore[arg-type]
+        target.write_text("v2", encoding="utf-8")
+        m2 = build_artifact_summary(plan, results)  # type: ignore[arg-type]
+        d1 = m1["digests"][str(task_root)]
+        d2 = m2["digests"][str(task_root)]
+        assert d1 != d2
+
 
 # ── T6: Integration tests (mocked git/gh, failure paths, idempotence) ────────
 

@@ -18,6 +18,7 @@ import argparse
 import json
 import math
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 
@@ -38,7 +39,7 @@ def compute_economics(
     return round(spd, 6), round(sps, 6)
 
 
-def validate_report(report: dict) -> list[str]:
+def validate_report(report: Mapping[str, object]) -> list[str]:
     """Validate report fields; return list of violation strings (empty = valid).
 
     C5.W2.T4: fail closed on malformed fields; no silent coercion except declared defaults.
@@ -77,33 +78,33 @@ def validate_report(report: dict) -> list[str]:
     return errors
 
 
-def _load(path: Path) -> dict:
+def _load(path: Path) -> dict[str, object]:
     try:
-        data: dict = json.loads(path.read_text())
+        data = json.loads(path.read_text())
     except (FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"ERROR reading {path}: {exc}", file=sys.stderr)
         sys.exit(2)
     if not isinstance(data, dict):
         print(f"ERROR: {path} must be a JSON object", file=sys.stderr)
         sys.exit(2)
-    return data
+    return dict(data)
 
 
 def run_gate(
-    new: dict,
-    baseline: dict,
+    new: Mapping[str, object],
+    baseline: Mapping[str, object],
     *,
     epsilon: float = 0.02,
     cost_multiplier: float = 1.1,
     latency_multiplier: float = 1.1,
-) -> tuple[bool, list[str], dict]:
+) -> tuple[bool, list[str], dict[str, object]]:
     """Compare metrics; return (passed, failures, diffs). Pure: no I/O.
 
     Fails closed (C5.W2.T4): validates both reports before comparing.
     Offending path printed in failure message.
     """
     failures: list[str] = []
-    diffs: dict = {}
+    diffs: dict[str, object] = {}
 
     # Validation gate (C5.W2.T4): malformed reports fail closed immediately.
     for label, report in (("new", new), ("baseline", baseline)):
@@ -114,8 +115,8 @@ def run_gate(
         return False, failures, diffs
 
     # Score gate
-    new_score = float(new.get("score", 0.0))
-    base_score = float(baseline.get("score", 0.0))
+    new_score = _as_float(new.get("score"), fallback=0.0)
+    base_score = _as_float(baseline.get("score"), fallback=0.0)
     delta = new_score - base_score
     diffs["score"] = {"new": new_score, "base": base_score, "delta": round(delta, 6)}
     if delta < -epsilon:
@@ -127,7 +128,7 @@ def run_gate(
     # Cost gate (optional)
     new_cost = new.get("cost_usd")
     base_cost = baseline.get("cost_usd")
-    if new_cost is not None and base_cost is not None:
+    if isinstance(new_cost, int | float) and isinstance(base_cost, int | float):
         new_cost = float(new_cost)
         base_cost = float(base_cost)
         if base_cost > 0:
@@ -142,7 +143,7 @@ def run_gate(
     # Latency gate (optional)
     new_lat = new.get("latency_s")
     base_lat = baseline.get("latency_s")
-    if new_lat is not None and base_lat is not None:
+    if isinstance(new_lat, int | float) and isinstance(base_lat, int | float):
         new_lat = float(new_lat)
         base_lat = float(base_lat)
         if base_lat > 0:
@@ -155,6 +156,12 @@ def run_gate(
                 )
 
     return len(failures) == 0, failures, diffs
+
+
+def _as_float(value: object, *, fallback: float) -> float:
+    if isinstance(value, int | float):
+        return float(value)
+    return fallback
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -259,14 +259,27 @@ def _proposal_task_name(c: Cluster) -> str:
 
 
 def _build_repro_steps(c: Cluster) -> list[str]:
-    """Minimal repro: use repro CLI from C7.W6 as oracle predicate."""
+    """Minimal repro recipe with runnable artifact identity."""
     steps = []
     if c.run_ids:
-        steps.append(f"python -m tools.repro --trace {c.run_ids[0]} --ex <ex_id> --run-tests")
+        first_ref = c.run_ids[0]
+        if _is_sha256_hex(first_ref):
+            steps.append(f"python -m tools.repro --trace {first_ref} --ex <ex_id> --run-tests")
+        else:
+            steps.append(f'rg -n "status|error|done_reason|reward" runs/{first_ref}/trace.jsonl')
+            steps.append(
+                "# If trace row has shard_digest, run: python -m tools.repro --trace <digest> --ex <ex_id> --run-tests"
+            )
     steps.append(f"# Error: {c.error_sample[:200]}")
     if c.tools_sample:
         steps.append(f"# Tool sequence: {' -> '.join(c.tools_sample)}")
     return steps
+
+
+def _is_sha256_hex(value: str) -> bool:
+    if len(value) != 64:
+        return False
+    return all(ch in "0123456789abcdef" for ch in value)
 
 
 def _build_anti_cheat_hints(c: Cluster) -> list[str]:

@@ -296,6 +296,12 @@ class TestGenerateProposals:
         p = generate_proposals([self._make_cluster()])[0]  # type: ignore[arg-type]
         assert any("run_001" in s for s in p["repro_steps"])
 
+    def test_repro_steps_do_not_use_run_id_as_trace_digest(self) -> None:
+        from tools.failure_mine import generate_proposals
+
+        p = generate_proposals([self._make_cluster()])[0]  # type: ignore[arg-type]
+        assert all("--trace run_001" not in s for s in p["repro_steps"])
+
     def test_anti_cheat_hints_not_empty(self) -> None:
         from tools.failure_mine import generate_proposals
 

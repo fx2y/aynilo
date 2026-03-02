@@ -334,10 +334,7 @@ def build_artifact_summary(
     for tp in plan.task_paths:
         p = Path(tp)
         if p.exists():
-            content = json.dumps(
-                sorted(str(f) for f in p.rglob("*") if f.is_file()), sort_keys=True
-            )
-            digests[tp] = hashlib.sha256(content.encode()).hexdigest()[:16]
+            digests[tp] = _digest_tree(p)[:16]
 
     manifest_body: dict[str, Any] = {
         "branch": plan.branch,
@@ -354,6 +351,19 @@ def build_artifact_summary(
     body_bytes = json.dumps(manifest_body, sort_keys=True, separators=(",", ":")).encode()
     manifest_body["summary_digest"] = hashlib.sha256(body_bytes).hexdigest()
     return manifest_body
+
+
+def _digest_tree(root: Path) -> str:
+    """Digest path+bytes for all files under root (deterministic, tamper-evident)."""
+    h = hashlib.sha256()
+    for file_path in sorted(p for p in root.rglob("*") if p.is_file()):
+        rel = file_path.relative_to(root).as_posix().encode("utf-8")
+        content = file_path.read_bytes()
+        h.update(len(rel).to_bytes(4, byteorder="big"))
+        h.update(rel)
+        h.update(len(content).to_bytes(8, byteorder="big"))
+        h.update(content)
+    return h.hexdigest()
 
 
 def write_manifest(manifest: dict[str, Any], out_path: Path) -> Path:

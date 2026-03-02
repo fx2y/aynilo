@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from harness.task_lint import lint_task, run_oracle, run_task_tests
+from harness.taskdir import validate_task_dir
 
 # Stage exit codes (deterministic mapping; mirrors contracts/task_check.py)
 _EXIT_PASS = 0
@@ -88,15 +89,16 @@ def _run_flake_check(
 # ── Resource gate (C7.W2.T3) ────────────────────────────────────────────────
 
 
-def _measure_oracle(root: Path, *, timeout: int) -> dict[str, float]:
-    """/usr/bin/time -f wrapper; returns {wallclock_s, memory_mb}.
-
-    Returns sentinels (-1.0) when /usr/bin/time unavailable (e.g., macOS without GNU time).
-    """
+def _measure_oracle(root: Path, *, timeout: int) -> tuple[dict[str, float], str]:
+    """/usr/bin/time -f wrapper; returns ({wallclock_s,memory_mb}, unavailable_reason)."""
     time_bin = Path("/usr/bin/time")
     oracle = root / "oracle" / "run.sh"
     if not time_bin.exists() or not oracle.exists():
-        return {"wallclock_s": _SENTINEL_MISSING, "memory_mb": _SENTINEL_MISSING}
+        missing = "/usr/bin/time" if not time_bin.exists() else "oracle/run.sh"
+        return (
+            {"wallclock_s": _SENTINEL_MISSING, "memory_mb": _SENTINEL_MISSING},
+            f"missing required dependency: {missing}",
+        )
 
     try:
         proc = subprocess.run(
@@ -110,13 +112,27 @@ def _measure_oracle(root: Path, *, timeout: int) -> dict[str, float]:
         # /usr/bin/time prints to stderr: "<elapsed_s> <max_rss_kb>"
         parts = proc.stderr.strip().split()
         if len(parts) >= 2:
-            return {
-                "wallclock_s": float(parts[-2]),
-                "memory_mb": float(parts[-1]) / 1024.0,
-            }
-    except (subprocess.TimeoutExpired, ValueError, OSError):
-        pass
-    return {"wallclock_s": _SENTINEL_MISSING, "memory_mb": _SENTINEL_MISSING}
+            return (
+                {
+                    "wallclock_s": float(parts[-2]),
+                    "memory_mb": float(parts[-1]) / 1024.0,
+                },
+                "",
+            )
+        return (
+            {"wallclock_s": _SENTINEL_MISSING, "memory_mb": _SENTINEL_MISSING},
+            "unable to parse /usr/bin/time output",
+        )
+    except subprocess.TimeoutExpired:
+        return (
+            {"wallclock_s": _SENTINEL_MISSING, "memory_mb": _SENTINEL_MISSING},
+            "oracle measurement timeout",
+        )
+    except (ValueError, OSError) as exc:
+        return (
+            {"wallclock_s": _SENTINEL_MISSING, "memory_mb": _SENTINEL_MISSING},
+            f"oracle measurement failed: {exc}",
+        )
 
 
 def _run_resource_check(
@@ -124,19 +140,24 @@ def _run_resource_check(
     *,
     max_seconds: float = 120.0,
     max_memory_mb: float = 512.0,
+    strict: bool = True,
 ) -> dict[str, object]:
-    """Enforce wallclock + memory caps; fail-closed on missing measurements.
+    """Enforce wallclock + memory caps.
 
-    Sentinel (-1.0) = measurement unavailable → skip that constraint (not fail).
+    strict=True: measurement sentinel (-1.0) is a hard failure (fail-closed).
+    strict=False: sentinel is reported but does not fail (legacy compatibility).
     """
     t_start = time.monotonic()
-    stats = _measure_oracle(root, timeout=int(max_seconds))
+    stats, unavailable_reason = _measure_oracle(root, timeout=int(max_seconds))
     elapsed = time.monotonic() - t_start
 
     wallclock = stats["wallclock_s"]
     memory = stats["memory_mb"]
 
     violations: list[str] = []
+    if strict and (wallclock == _SENTINEL_MISSING or memory == _SENTINEL_MISSING):
+        reason = unavailable_reason or "measurement unavailable"
+        violations.append(f"resource stats unavailable in strict mode: {reason}")
     if wallclock != _SENTINEL_MISSING and wallclock > max_seconds:
         violations.append(f"wallclock {wallclock:.1f}s > limit {max_seconds:.1f}s")
     if memory != _SENTINEL_MISSING and memory > max_memory_mb:
@@ -147,12 +168,15 @@ def _run_resource_check(
             f"total elapsed {elapsed:.1f}s exceeds budget (oracle/run.sh missing or timeout)"
         )
 
-    diagnostics = {
+    diagnostics: dict[str, object] = {
         "wallclock_s": wallclock,
         "memory_mb": memory,
         "max_seconds": max_seconds,
         "max_memory_mb": max_memory_mb,
+        "strict": strict,
     }
+    if unavailable_reason:
+        diagnostics["unavailable_reason"] = unavailable_reason
     if violations:
         return _structured_failure("resource", violations=violations, diagnostics=diagnostics)
     return {"stage": "resource", "passed": True, "diagnostics": diagnostics}
@@ -215,8 +239,12 @@ def check_task(
         return report
 
     # Stage 3: resource gate
+    strict_mode = validate_task_dir(root).has_strict_tests
     resource_result = _run_resource_check(
-        root, max_seconds=max_seconds, max_memory_mb=max_memory_mb
+        root,
+        max_seconds=max_seconds,
+        max_memory_mb=max_memory_mb,
+        strict=strict_mode,
     )
     stages["resource"] = resource_result
     if not resource_result["passed"]:

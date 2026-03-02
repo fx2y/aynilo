@@ -54,6 +54,13 @@ class TestRunOracle:
         ok, _, _ = run_oracle(tmp_path)
         assert ok
 
+    def test_strict_contract_without_oracle_fails(self, tmp_path: Path) -> None:
+        (tmp_path / "tests").mkdir()
+        (tmp_path / "tests" / "test.sh").write_text("#!/bin/bash\nexit 0\n")
+        ok, _, stderr = run_oracle(tmp_path)
+        assert not ok
+        assert "oracle/run.sh" in stderr
+
     def test_solution_passes(self) -> None:
         ok, _, _ = run_oracle(FIXTURES / "smoke_ok")
         assert ok
