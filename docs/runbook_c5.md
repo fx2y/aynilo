@@ -136,3 +136,73 @@ bash ci/run_eval.sh --model $LAST_GOOD_PATH --step last_good --run-id $RUN_ID
 bash ci/run_eval.sh --model $LATEST_PATH    --step latest    --run-id $RUN_ID
 make gate NEW=eval_reports/$RUN_ID/latest.json BASE=eval_reports/$RUN_ID/last_good.json
 ```
+
+---
+
+## C7 Flywheel Ops (C7.W8.T3)
+
+### Daily flywheel command
+
+One command: mine failures → scaffold tasks → quality check → registry → PR (dry-run/live).
+
+```bash
+# Dry-run (safe; no git/gh mutations)
+bash jobs/flywheel_daily.sh --date $(date +%F) --dry-run
+
+# Live (requires gh CLI + tokens external)
+bash jobs/flywheel_daily.sh --date $(date +%F) --store runs/ --top 5
+```
+
+Emits: `artifacts/flywheel_daily/<date>/manifest.json`, `manifest_digest.txt`
+
+### Gate-path integration (C7.K7: single gate path)
+
+Flywheel-generated tasks are promoted **only** through the existing metric gate. No shadow gates.
+
+```bash
+# After training flywheel tasks:
+make gate-local NEW=eval_reports/<run>/pr.json BASE=ci/baseline_last_good.json OUT=artifacts/flywheel_daily/$DATE/gate_diff.json
+```
+
+Or with `--gate-after-train` flag (prints the exact command):
+
+```bash
+bash jobs/flywheel_daily.sh --gate-after-train --dry-run
+```
+
+### /jobs ignore mitigation (C7.W8.T5)
+
+`/jobs/` is gitignored. New scripts must be force-tracked:
+
+```bash
+git add -f jobs/flywheel_daily.sh
+```
+
+Behavioral contracts are enforced via `tests/ci/test_flywheel_daily.py` — any drift in jobs is observable through CI failures even if the script is temporarily untracked.
+
+---
+
+## C7 Promotion Policy (C7.W8.T6)
+
+### Protocol: baseline_base / last_good
+
+- `ci/baseline_base.json` — immutable floor sentinel; never updated automatically.
+- `ci/baseline_last_good.json` — promoted only after full gate path passes.
+
+### Invariant: no ungated promotion for flywheel tasks
+
+```
+flywheel → scaffold → check → gate(metric_gate.py) → (pass) → promote last_good
+                                                    → (fail) → discard + retry
+```
+
+### last_good update procedure
+
+```bash
+# After gate passes (rc=0):
+cp eval_reports/<run>/<step>.json ci/baseline_last_good.json
+uv run pytest -q tests/ci/test_baselines.py
+git add ci/baseline_last_good.json && git commit -m "bump last_good: <run>/<step>"
+```
+
+**Never** bypass `baseline_base` floor or gate thresholds. Gate must pass before any `last_good` update.

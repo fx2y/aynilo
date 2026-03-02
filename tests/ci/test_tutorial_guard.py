@@ -99,3 +99,18 @@ class TestTutorialGuard:
         assert r.returncode == 1
         assert "missing live env vars" in r.stdout
         assert summary.exists()
+
+    def test_fails_hardcoded_flywheel_date(self, tmp_path: Path) -> None:
+        """C7.W8.T3: tutorial_guard rejects hardcoded flywheel_daily dates."""
+        db_copy = tmp_path / "tutorial.sqlite"
+        _copy_db(DB, db_copy)
+        with sqlite3.connect(str(db_copy)) as conn:
+            # Inject hardcoded flywheel date into first recipe
+            conn.execute(
+                "UPDATE recipe SET body=? WHERE id='R100.2'",
+                ("bash artifacts/flywheel_daily/2026-03-02/manifest.json",),
+            )
+
+        r = _run(["--db", str(db_copy), "--summary", str(tmp_path / "summary.json")])
+        assert r.returncode == 1
+        assert "hardcoded date" in r.stderr

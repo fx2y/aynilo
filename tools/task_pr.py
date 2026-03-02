@@ -1,8 +1,8 @@
-"""task_pr: Auto-PR factory — mine → scaffold → check → registry → commit → PR (C7.W5.T1-T3).
+"""task_pr: Auto-PR factory — mine → scaffold → check → registry → commit → PR (C7.W5.T1-T6).
 
 Usage:
     python -m tools.task_pr --from-traces <glob> [--registry <path>] [--dataset <name>]
-                            [--dry-run] [--skip-checks] [--out-dir <dir>]
+                            [--dry-run] [--skip-checks] [--out-dir <dir>] [--labels <label>]
 
 Stages (T1 orchestrator):
   1. mine      — ingest traces from --from-traces store, rank clusters, generate proposals
@@ -10,10 +10,12 @@ Stages (T1 orchestrator):
   3. check     — task check --skip-build (pre-PR quality gate, T3)
   4. registry  — dataset add for each checked task
   5. commit    — deterministic git branch + commit (T2)
-  6. pr        — gh pr create --fill (skipped in dry-run)
+  6. summary   — write machine-readable manifest with digests (T5)
+  7. pr        — gh pr create with labels/template (T4); skipped in dry-run
 
 Dry-run: prints exact command plan; no git/PR mutations.
 Hard short-circuit on first failing pre-PR check (T3).
+open_pr() fails cleanly when gh is absent (T4).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -205,11 +208,14 @@ def execute_plan(
     *,
     dry_run: bool = True,
     repo_root: Path | None = None,
+    labels: list[str] | None = None,
+    manifest_out: Path | None = None,
 ) -> tuple[int, list[dict[str, Any]]]:
     """Execute plan graph; return (exit_code, step_results).
 
     Dry-run: print commands only, no mutations.
     Short-circuit on first hard failure (T3).
+    PR stage uses open_pr() (T4); summary is written before PR (T5).
     """
     cwd = str(repo_root or Path.cwd())
     results: list[dict[str, Any]] = []
@@ -222,7 +228,33 @@ def execute_plan(
             results.append({"stage": step.stage, "cmd": cmd_str, "dry_run": True, "passed": True})
             continue
 
-        # Live execution
+        # PR stage: use open_pr() for labels + gh-absence handling (T4)
+        if step.stage == "pr":
+            # Build and write artifact summary before PR (T5)
+            summary_path: Path | None = None
+            if manifest_out is not None:
+                manifest = build_artifact_summary(plan, results)
+                summary_path = write_manifest(manifest, manifest_out)
+
+            pr_result = open_pr(labels=labels, summary_path=summary_path)
+            result: dict[str, Any] = {
+                "stage": "pr",
+                "cmd": cmd_str,
+                **pr_result,
+            }
+            if summary_path is not None:
+                result["summary_path"] = str(summary_path)
+            results.append(result)
+            if not pr_result["passed"]:
+                if pr_result.get("gh_absent"):
+                    print(f"[task pr] WARN: {pr_result['error']}", file=sys.stderr)
+                else:
+                    print(f"[task pr] FAIL stage=pr: {pr_result['error']}", file=sys.stderr)
+                return EXIT_PR_FAIL, results
+            print(f"[task pr] PR opened: {pr_result['pr_url']}")
+            continue
+
+        # Live execution for all other stages
         proc = subprocess.run(
             step.cmd,
             capture_output=True,
@@ -230,7 +262,7 @@ def execute_plan(
             cwd=cwd,
         )
         passed = proc.returncode == 0
-        result: dict[str, Any] = {
+        result = {
             "stage": step.stage,
             "cmd": cmd_str,
             "passed": passed,
@@ -281,7 +313,100 @@ def git_commit_message(task_names: list[str]) -> str:
     return f"add tasks: {' '.join(shown)}{ellipsis}"
 
 
-# ── CLI ───────────────────────────────────────────────────────────────────────
+# ── Artifact summary (T5) ─────────────────────────────────────────────────────
+
+
+def build_artifact_summary(
+    plan: PRPlan,
+    results: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Build schema-stable PR artifact manifest (clusters, tasks, checks, digests).
+
+    Reviewer can reproduce every generated task from this manifest alone (T5 done_criteria).
+    summary_digest = SHA256(manifest_body excl. summary_digest field) for audit.
+    """
+    check_results = [r for r in results if r.get("stage") == "check"]
+    smoke_results = [r for r in results if r.get("stage") == "smoke"]
+    registry_results = [r for r in results if r.get("stage") == "registry"]
+
+    # Compute digests for task paths that exist on disk
+    digests: dict[str, str] = {}
+    for tp in plan.task_paths:
+        p = Path(tp)
+        if p.exists():
+            content = json.dumps(
+                sorted(str(f) for f in p.rglob("*") if f.is_file()), sort_keys=True
+            )
+            digests[tp] = hashlib.sha256(content.encode()).hexdigest()[:16]
+
+    manifest_body: dict[str, Any] = {
+        "branch": plan.branch,
+        "date": date.today().isoformat(),
+        "proposals": plan.proposals,
+        "tasks": plan.task_paths,
+        "check_results": check_results,
+        "smoke_result": smoke_results[0] if smoke_results else {},
+        "registry_results": registry_results,
+        "step_results": results,
+        "digests": digests,
+    }
+    # Self-digest: SHA256(canonical body without summary_digest field)
+    body_bytes = json.dumps(manifest_body, sort_keys=True, separators=(",", ":")).encode()
+    manifest_body["summary_digest"] = hashlib.sha256(body_bytes).hexdigest()
+    return manifest_body
+
+
+def write_manifest(manifest: dict[str, Any], out_path: Path) -> Path:
+    """Write manifest JSON; return path."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+    return out_path
+
+
+# ── GitHub PR open (T4) ───────────────────────────────────────────────────────
+
+
+def open_pr(
+    *,
+    labels: list[str] | None = None,
+    summary_path: Path | None = None,
+) -> dict[str, Any]:
+    """Open a GitHub PR via gh CLI. Fails cleanly when gh is absent (T4).
+
+    Returns dict with keys: passed, gh_absent, pr_url, error.
+    PR body is populated from summary_path (--body-file) when provided.
+    """
+    if not shutil.which("gh"):
+        return {
+            "passed": False,
+            "gh_absent": True,
+            "pr_url": None,
+            "error": "gh CLI not found; install GitHub CLI (https://cli.github.com) or set GH_TOKEN",
+        }
+
+    cmd = ["gh", "pr", "create", "--fill"]
+    for label in labels or []:
+        cmd.extend(["--label", label])
+    if summary_path is not None and Path(summary_path).exists():
+        cmd.extend(["--body-file", str(summary_path)])
+
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        return {
+            "passed": False,
+            "gh_absent": False,
+            "pr_url": None,
+            "error": proc.stderr[-500:].strip(),
+        }
+    # gh outputs PR URL as last non-empty line
+    lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+    pr_url = lines[-1] if lines else ""
+    return {
+        "passed": True,
+        "gh_absent": False,
+        "pr_url": pr_url,
+        "error": "",
+    }
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -308,6 +433,13 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--skip-checks",
         action="store_true",
         help="Skip pre-PR quality checks (not recommended)",
+    )
+    p.add_argument(
+        "--labels",
+        action="append",
+        default=[],
+        metavar="LABEL",
+        help="GitHub label to add to PR (repeatable; default: auto-pr)",
     )
     p.add_argument("--out", default=None, help="Write plan+results JSON to this path")
     return p.parse_args(argv)
@@ -348,7 +480,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"proposals={len(plan.proposals)}")
         print("--- plan ---")
 
-    exit_code, results = execute_plan(plan, dry_run=args.dry_run)
+    labels: list[str] = args.labels or ["auto-pr"]
+    manifest_out: Path | None = None
+    if args.out:
+        out_p = Path(args.out)
+        manifest_out = out_p.parent / (out_p.stem + "_manifest.json")
+
+    exit_code, results = execute_plan(
+        plan, dry_run=args.dry_run, labels=labels, manifest_out=manifest_out
+    )
 
     if args.out:
         payload = {
@@ -358,6 +498,10 @@ def main(argv: list[str] | None = None) -> int:
             "exit_code": exit_code,
         }
         Path(args.out).write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        # Also write final manifest (T5: always available even in dry-run)
+        if not args.dry_run and manifest_out is None:
+            manifest = build_artifact_summary(plan, results)
+            write_manifest(manifest, Path(args.out).parent / "pr_manifest.json")
 
     return exit_code
 

@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PRManifest",
+  "description": "Machine-readable artifact manifest for auto-PR factory runs (C7.W5.T5). Contains all data needed to reproduce every generated task from this summary alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["branch", "date", "proposals", "tasks", "step_results", "summary_digest"],
+  "properties": {
+    "branch": {
+      "title": "Branch",
+      "description": "Deterministic git branch name for this PR.",
+      "type": "string"
+    },
+    "date": {
+      "title": "Date",
+      "description": "ISO 8601 date when the manifest was generated.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "proposals": {
+      "title": "Proposals",
+      "description": "Task proposals from the failure mining pipeline.",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "tasks": {
+      "title": "Tasks",
+      "description": "Relative paths to scaffolded task directories.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "check_results": {
+      "title": "Check Results",
+      "description": "Per-task pre-PR quality check results.",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "smoke_result": {
+      "title": "Smoke Result",
+      "description": "Dataset smoke check result.",
+      "type": "object"
+    },
+    "registry_results": {
+      "title": "Registry Results",
+      "description": "Per-task registry add results.",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "step_results": {
+      "title": "Step Results",
+      "description": "All step execution results in order.",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "digests": {
+      "title": "Digests",
+      "description": "SHA256[:16] digests of task path file trees.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "summary_digest": {
+      "title": "Summary Digest",
+      "description": "SHA256 of canonical manifest body (excluding this field). Stable across runs with same inputs.",
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    }
+  }
+}

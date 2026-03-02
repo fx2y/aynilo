@@ -25,6 +25,9 @@ from typing import Final
 EXEC_KINDS: Final[frozenset[str]] = frozenset({"shell", "python"})
 LIVE_VAR_PREFIX: Final[str] = "C5_LIVE_"
 HISTORICAL_RUN_RE: Final[re.Pattern[str]] = re.compile(r"eval_reports/ci_tutorial_\d{6,}/")
+HISTORICAL_FLYWHEEL_DATE_RE: Final[re.Pattern[str]] = re.compile(
+    r"flywheel_daily/\d{4}-\d{2}-\d{2}/"
+)
 REQUIRED_ENV_RE: Final[re.Pattern[str]] = re.compile(r"\$\{([A-Z0-9_]+):\?")
 
 
@@ -136,6 +139,20 @@ def check_section_recipe_coherence(
         if declared != actual:
             errors.append(
                 f"section {section.id}: recipe_ids mismatch declared={declared} actual={actual}"
+            )
+    return errors
+
+
+def check_flywheel_hermetic_recipes(recipes: list[RecipeRow]) -> list[str]:
+    """Reject recipes with hardcoded flywheel_daily dates (C7.W8.T3 drift control).
+
+    Recipes must use $DATE or $(date +%F), never hardcoded YYYY-MM-DD paths.
+    """
+    errors: list[str] = []
+    for recipe in recipes:
+        if HISTORICAL_FLYWHEEL_DATE_RE.search(recipe.body):
+            errors.append(
+                f"{recipe.id}: hardcoded date in flywheel_daily path; use $DATE or $(date +%%F)"
             )
     return errors
 
@@ -377,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
     check_errors = [
         *check_section_recipe_coherence(sections, recipes_all),
         *check_non_hermetic_recipes(recipes_all),
+        *check_flywheel_hermetic_recipes(recipes_all),
         *check_live_c5_recipe_contract(recipes_all),
     ]
 
