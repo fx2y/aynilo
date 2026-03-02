@@ -44,9 +44,21 @@ def run_oracle(root: Path) -> tuple[bool, str, str]:
 
 
 def run_task_tests(root: Path, *, timeout: int = 300) -> tuple[bool, str, str]:
-    """Run run-tests.sh (or pytest) under timeout; return (passed, stdout_tail, stderr_tail)."""
-    script = root / "run-tests.sh"
-    cmd = ["bash", "run-tests.sh"] if script.exists() else ["pytest", "-q", "--maxfail=1"]
+    """Run tests/test.sh (strict Harbor) or run-tests.sh (legacy TB) or pytest fallback.
+
+    C7.W1.T3: Explicit compatibility chain:
+      1. tests/test.sh  — Harbor strict contract (preferred)
+      2. run-tests.sh   — legacy TB contract (preserved for backcompat)
+      3. pytest -q      — bare fallback when no entrypoint exists
+    """
+    strict = root / "tests" / "test.sh"
+    legacy = root / "run-tests.sh"
+    if strict.exists():
+        cmd = ["bash", "tests/test.sh"]
+    elif legacy.exists():
+        cmd = ["bash", "run-tests.sh"]
+    else:
+        cmd = ["pytest", "-q", "--maxfail=1"]
     try:
         proc = subprocess.run(
             cmd,

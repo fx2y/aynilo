@@ -1,0 +1,5 @@
+id: "{{name}}"
+prompt: "Read instruction.md and complete the task."
+timeout_s: 120
+judge:
+  type: deterministic

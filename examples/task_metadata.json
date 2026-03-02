@@ -1,0 +1,17 @@
+{
+  "description": "Echo hello world",
+  "metrics": [
+    {
+      "field": "pass",
+      "name": "pass_rate",
+      "type": "mean"
+    }
+  ],
+  "name": "echo-hello",
+  "quality_gate": {
+    "flake_runs": 5,
+    "max_memory_mb": 512.0,
+    "max_seconds": 120.0
+  },
+  "version": "0.1"
+}

@@ -1,0 +1,13 @@
+{
+  "name": "{{name}}",
+  "version": "0.1",
+  "description": "",
+  "metrics": [
+    {"name": "pass_rate", "type": "mean", "field": "pass"}
+  ],
+  "quality_gate": {
+    "flake_runs": 5,
+    "max_seconds": 120,
+    "max_memory_mb": 512
+  }
+}

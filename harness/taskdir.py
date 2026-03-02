@@ -16,6 +16,7 @@ class TaskDir(Model):
     valid: bool
     has_solution: bool
     has_run_tests: bool
+    has_strict_tests: bool  # C7.W1.T3: True when tests/test.sh exists (Harbor strict contract)
 
 
 def validate_task_dir(root: Path) -> TaskDir:
@@ -27,4 +28,5 @@ def validate_task_dir(root: Path) -> TaskDir:
         valid=not missing,
         has_solution=(root / "solution.sh").exists(),
         has_run_tests=(root / "run-tests.sh").exists(),
+        has_strict_tests=(root / "tests" / "test.sh").exists(),
     )

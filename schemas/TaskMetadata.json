@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "MetricDef": {
+      "additionalProperties": false,
+      "description": "Single metric definition for registry linkage.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "default": "mean",
+          "enum": [
+            "mean",
+            "sum",
+            "max",
+            "min",
+            "last"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "field"
+      ],
+      "title": "MetricDef",
+      "type": "object"
+    },
+    "QualityGate": {
+      "additionalProperties": false,
+      "description": "Task quality acceptance thresholds (C7.W2.T2-3).",
+      "properties": {
+        "flake_runs": {
+          "default": 5,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Flake Runs",
+          "type": "integer"
+        },
+        "max_seconds": {
+          "default": 120.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Max Seconds",
+          "type": "number"
+        },
+        "max_memory_mb": {
+          "default": 512.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Max Memory Mb",
+          "type": "number"
+        }
+      },
+      "title": "QualityGate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Canonical metadata for a Harbor task directory.\n\nValidated at `task check` time and during registry add.\nBackcompat: all fields beyond name/version have safe defaults.",
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "default": "0.1",
+      "title": "Version",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "metrics": {
+      "default": [
+        {
+          "name": "pass_rate",
+          "type": "mean",
+          "field": "pass"
+        }
+      ],
+      "items": {
+        "$ref": "#/$defs/MetricDef"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "quality_gate": {
+      "$ref": "#/$defs/QualityGate"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "TaskMetadata",
+  "type": "object",
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

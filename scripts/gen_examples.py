@@ -11,6 +11,7 @@ from contracts.rollout import RolloutEpisode, RolloutStep
 from contracts.run import RunSpec
 from contracts.shared import ArtifactRef, BudgetSpec, ResourceSpec, RunStatus
 from contracts.task import TaskSpec
+from contracts.task_metadata import TaskMetadata
 from contracts.taskset import TaskSetParams, TaskSetSpec
 from contracts.trace import Step, TraceSpec
 
@@ -98,6 +99,10 @@ def _build_fixtures() -> list[tuple[str, object]]:
         ("trace", trace),
         ("result", result),
         ("rollout", rollout),
+        (
+            "task_metadata",
+            TaskMetadata(name="echo-hello", version="0.1", description="Echo hello world"),
+        ),
     ]
 
 

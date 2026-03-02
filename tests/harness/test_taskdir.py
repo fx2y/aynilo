@@ -71,6 +71,13 @@ class TestTaskDirModel:
     def test_taskdir_is_frozen(self) -> None:
         from pydantic import ValidationError
 
-        td = TaskDir(root="/x", missing=(), valid=True, has_solution=False, has_run_tests=False)
+        td = TaskDir(
+            root="/x",
+            missing=(),
+            valid=True,
+            has_solution=False,
+            has_run_tests=False,
+            has_strict_tests=False,
+        )
         with pytest.raises(ValidationError):
             td.valid = False  # type: ignore[misc]
