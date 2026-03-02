@@ -1,0 +1,32 @@
+{
+  "additionalProperties": false,
+  "description": "Structured output of `task check` quality pipeline.\n\n`stages` maps stage name \u2192 stage result dict; open schema per stage.\n`exit_code` is the deterministic failure-stage code (0 = pass).",
+  "properties": {
+    "exit_code": {
+      "maximum": 5,
+      "minimum": 0,
+      "title": "Exit Code",
+      "type": "integer"
+    },
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "root": {
+      "title": "Root",
+      "type": "string"
+    },
+    "stages": {
+      "additionalProperties": true,
+      "title": "Stages",
+      "type": "object"
+    }
+  },
+  "required": [
+    "root",
+    "passed",
+    "exit_code"
+  ],
+  "title": "TaskCheckReport",
+  "type": "object"
+}

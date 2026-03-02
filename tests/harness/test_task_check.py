@@ -1,4 +1,4 @@
-"""Tests: task_check quality pipeline (C7.W2.T1-3)."""
+"""Tests: task_check quality pipeline (C7.W2.T1-6)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import json
 import stat
 from pathlib import Path
 
+import pytest
+
+from contracts.task_check import TaskCheckReport
 from tools.task_check import (
     _EXIT_FLAKE,
     _EXIT_LINT,
@@ -154,3 +157,67 @@ class TestCheckTask:
         # smoke_ok has run-tests.sh (legacy); pipeline should pass lint
         # flake may fail if oracle/run.sh doesn't exist — that's OK here
         assert result["exit_code"] in (_EXIT_PASS, _EXIT_FLAKE, _EXIT_RESOURCE, _EXIT_METADATA)
+
+
+# ── Anti-cheat stage via lint ─────────────────────────────────────────────────
+
+
+class TestAntiCheatViaCheckTask:
+    def test_symlink_cheat_fixture_fails_lint(self) -> None:
+        """symlink_cheat fixture must fail at lint stage (anticheat sub-stage)."""
+        result = check_task(FIXTURES / "symlink_cheat", skip_build=True, flake_runs=1)
+        assert not result["passed"]
+        assert result["exit_code"] == _EXIT_LINT
+        lint_stage = result["stages"].get("lint", {})
+        assert lint_stage.get("stage") == "anticheat"
+
+    def test_test_tamper_fixture_fails_lint(self) -> None:
+        """test_tamper fixture must fail at lint stage (anticheat sub-stage)."""
+        result = check_task(FIXTURES / "test_tamper", skip_build=True, flake_runs=1)
+        assert not result["passed"]
+        assert result["exit_code"] == _EXIT_LINT
+        lint_stage = result["stages"].get("lint", {})
+        assert lint_stage.get("stage") == "anticheat"
+
+
+# ── Matrix: pass/fail/flake/timeout/cheat/resource ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    "fixture,expected_exit",
+    [
+        ("symlink_cheat", _EXIT_LINT),  # cheat: symlink in oracle/
+        ("test_tamper", _EXIT_LINT),  # cheat: self-modify pattern in tests/test.sh
+        ("oracle_fails", _EXIT_LINT),  # oracle fails → lint stage fails
+        ("missing_task_yaml", _EXIT_LINT),  # manifest missing → lint stage fails
+    ],
+)
+def test_fixture_matrix_failures(fixture: str, expected_exit: int) -> None:
+    """Known-bad fixtures must fail at expected stage (C7.W2.T6 matrix)."""
+    result = check_task(FIXTURES / fixture, skip_build=True, flake_runs=1)
+    assert not result["passed"]
+    assert result["exit_code"] == expected_exit
+
+
+# ── TaskCheckReport schema validation ────────────────────────────────────────
+
+
+class TestTaskCheckReportSchema:
+    def test_report_validates_against_contract(self, tmp_path: Path) -> None:
+        """check_task output must parse into TaskCheckReport without error."""
+        root = _make_task(tmp_path)
+        raw = check_task(root, skip_build=True, flake_runs=2)
+        report = TaskCheckReport.model_validate(raw)
+        assert report.passed
+        assert report.exit_code == _EXIT_PASS
+
+    def test_failed_report_validates_against_contract(self, tmp_path: Path) -> None:
+        raw = check_task(tmp_path, skip_build=True, flake_runs=1)  # empty dir → lint fail
+        report = TaskCheckReport.model_validate(raw)
+        assert not report.passed
+        assert report.exit_code == _EXIT_LINT
+
+    def test_report_is_json_serializable(self, tmp_path: Path) -> None:
+        raw = check_task(tmp_path, skip_build=True, flake_runs=1)
+        serialized = json.dumps(raw)
+        assert isinstance(serialized, str)

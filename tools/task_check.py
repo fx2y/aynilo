@@ -1,6 +1,6 @@
-"""task check: unified quality-check pipeline for Harbor tasks (C7.W2.T1-3).
+"""task check: unified quality-check pipeline for Harbor tasks (C7.W2.T1-5).
 
-Runs: lint → flake detection (N reruns) → resource gate → optional metadata validate.
+Runs: lint (manifest→build→oracle→tests→anticheat) → flake → resource → metadata.
 Exit code = failing stage index (0=pass, 1=lint, 2=flake, 3=resource, 4=metadata).
 Structured failure payloads for all stages (reuses harness._structured_failure shape).
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from harness.task_lint import lint_task, run_oracle, run_task_tests
 
-# Stage exit codes (deterministic mapping)
+# Stage exit codes (deterministic mapping; mirrors contracts/task_check.py)
 _EXIT_PASS = 0
 _EXIT_LINT = 1
 _EXIT_FLAKE = 2

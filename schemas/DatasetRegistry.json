@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "DatasetRegistryEntry": {
+      "additionalProperties": false,
+      "description": "One dataset entry: name@version, tasks, metrics.",
+      "properties": {
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricDef"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "tasks": {
+          "description": "Relative task paths",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tasks",
+          "type": "array"
+        },
+        "version": {
+          "default": "1.0",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "DatasetRegistryEntry",
+      "type": "object"
+    },
+    "MetricDef": {
+      "additionalProperties": false,
+      "description": "Single metric definition for registry linkage.",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "default": "mean",
+          "enum": [
+            "mean",
+            "sum",
+            "max",
+            "min",
+            "last"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "field"
+      ],
+      "title": "MetricDef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Top-level registry file: list of dataset entries.\n\nSingle file may contain multiple datasets (e.g., research + production).\nEntry names must be unique within a registry file.",
+  "properties": {
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/DatasetRegistryEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+    }
+  },
+  "title": "DatasetRegistry",
+  "type": "object"
+}

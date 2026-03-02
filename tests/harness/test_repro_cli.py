@@ -135,3 +135,110 @@ class TestReproCLI:
         assert r.returncode == 0
         out = json.loads(r.stdout)
         assert out["ex_id"] == "ex/002"
+
+
+# ── C7.W6.T1: expanded CLI flags ──────────────────────────────────────────────
+
+
+class TestReproCLIExpanded:
+    def test_local_flag_backcompat(self, tmp_path: Path) -> None:
+        """--local flag present but behaviour unchanged."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            ["--trace", digest, "--ex", "ex/001", "--store", str(tmp_path / "store"), "--local"],
+        )
+        assert r.returncode == 0
+        out = json.loads(r.stdout)
+        assert out["ex_id"] == "ex/001"
+
+    def test_pull_artifacts_no_artifacts_no_crash(self, tmp_path: Path) -> None:
+        """--pull-artifacts on episode with no artifacts field is graceful."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--pull-artifacts",
+            ],
+        )
+        assert r.returncode == 0
+        # stdout has the JSON episode; pull-artifacts hint is part of output
+        assert "ex/001" in r.stdout
+
+    def test_out_flag_writes_file(self, tmp_path: Path) -> None:
+        """--out writes episode JSON to file; stdout is empty."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        out_file = tmp_path / "ep.json"
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--out",
+                str(out_file),
+            ],
+        )
+        assert r.returncode == 0
+        assert out_file.exists()
+        out = json.loads(out_file.read_text())
+        assert out["ex_id"] == "ex/001"
+
+    def test_backend_flag_ignored_gracefully(self, tmp_path: Path) -> None:
+        """--backend is informational; should not change exit code."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--backend",
+                "modal",
+            ],
+        )
+        assert r.returncode == 0
+
+    def test_run_tests_no_task_path_exits_zero(self, tmp_path: Path) -> None:
+        """--run-tests with episode lacking task_path is graceful (exit 0)."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--run-tests",
+            ],
+        )
+        assert r.returncode == 0
