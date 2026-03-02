@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Final
 
 EXEC_KINDS: Final[frozenset[str]] = frozenset({"shell", "python"})
-LIVE_VAR_PREFIX: Final[str] = "C5_LIVE_"
+LIVE_VAR_PREFIXES: Final[tuple[str, ...]] = ("C5_LIVE_", "C6_LIVE_")
 HISTORICAL_RUN_RE: Final[re.Pattern[str]] = re.compile(r"eval_reports/ci_tutorial_\d{6,}/")
 HISTORICAL_FLYWHEEL_DATE_RE: Final[re.Pattern[str]] = re.compile(
     r"flywheel_daily/\d{4}-\d{2}-\d{2}/"
@@ -230,7 +230,11 @@ def execute_recipes(
 
         log_path = log_dir / f"{idx:03d}_{recipe.id.replace('.', '_')}.log"
         req_vars = required_env_vars(recipe)
-        live_req_vars = [name for name in req_vars if name.startswith(LIVE_VAR_PREFIX)]
+        live_req_vars = [
+            name
+            for name in req_vars
+            if any(name.startswith(prefix) for prefix in LIVE_VAR_PREFIXES)
+        ]
         missing_live = [name for name in live_req_vars if not os.getenv(name)]
 
         if missing_live:
@@ -354,7 +358,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--require-live",
         action="store_true",
-        help="Fail if C5 live recipe env vars are missing during execute",
+        help="Fail if live recipe env vars (C5/C6) are missing during execute",
     )
     parser.add_argument(
         "--only-id",

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test -c playwright.live.config.ts",
     "test:perf": "node ../../tools/ui/perf_trace.mjs",
     "gen:schema": "node scripts/gen-schema.mjs",
     "typecheck": "tsc --noEmit"

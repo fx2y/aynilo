@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { href: "/tasksets", label: "Tasksets" },
   { href: "/runs", label: "Runs" },
   { href: "/leaderboard", label: "Leaderboard" },
-  { href: "/compare", label: "Compare" },
+  { href: "/compare", label: "Compare", ariaLabel: "Open diff workspace" },
 ];
 
 /** Grafana dashboard nav links gated by NEXT_PUBLIC_GRAFANA_URL. */
@@ -65,6 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={l.href}
                   href={l.href}
+                  aria-label={l.ariaLabel}
                   className="px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
                 >
                   {l.label}

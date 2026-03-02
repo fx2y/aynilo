@@ -39,6 +39,19 @@ class TestCIYamlStructure:
         cmds = [s.get("run", "") for s in steps if "run" in s]
         assert any("make c7-gate" in cmd for cmd in cmds)
 
+    def test_test_job_bootstraps_node_for_c6(self) -> None:
+        ci = _load()
+        steps = ci["jobs"]["test"]["steps"]
+        uses = [s.get("uses", "") for s in steps if "uses" in s]
+        assert any("actions/setup-node" in str(step) for step in uses)
+        assert any("pnpm/action-setup" in str(step) for step in uses)
+
+    def test_test_job_runs_c6_gate(self) -> None:
+        ci = _load()
+        steps = ci["jobs"]["test"]["steps"]
+        cmds = [s.get("run", "") for s in steps if "run" in s]
+        assert any("make c6-gate" in cmd for cmd in cmds)
+
     def test_gate_uploads_artifact(self) -> None:
         ci = _load()
         steps = ci["jobs"]["gate"]["steps"]

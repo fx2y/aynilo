@@ -1,7 +1,6 @@
 # Runtime
 
-- **Containers**: Local PID1=`sleep infinity`; cmds via `exec`. Shared `/work` dir.
-- **Concurrency**: `anyio.create_task_group()` drains streams (no deadlocks). Modal=strict asyncio + ephemeral `App.lookup.aio` (no trio).
-- **Subprocesses**: `argv` built pre-execution. Parse failures raise `ParityParseError` (never silent 0).
-- **Style**: Imports top-of-file. NO `noqa: E402`. NO dead constants. Explicit loops/case-match for flags. NO `Any`.
-- **Tutorial & CI**: Live paths explicit/guarded. `tutorial_guard.py` enforces executable drift checks. `make ci` is `.PHONY`.
+- **Execution Engine**: Local PID1=`sleep infinity`; commands via `exec`. Shared `/work` dir. Modal = strict asyncio + ephemeral `App.lookup.aio` (no trio).
+- **Concurrency & IO**: `anyio.create_task_group()` for concurrent stream draining. `argv` built pre-execution. Parse failures raise explicitly (`ParityParseError`), never silent `0`. Pure subprocess shims.
+- **Web UI (Ops)**: Next.js manually bootstrapped. Force-dynamic route handlers. Zod runtime validation. `upstreamFetch` with error normalization. VirtualList for >200 items. Manual shadcn.
+- **CLI & Pipelines**: Explicit case-match loops for shell flags. Pure Python wrappers > raw shell. Deterministic git ops (sorted branches, no-amend). `make ci` is `.PHONY`. Live paths explicit/guarded.

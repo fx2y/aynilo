@@ -12,8 +12,19 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: apps/ops-ui/pnpm-lock.yaml
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.2
       - run: uv python install
       - run: uv sync --locked
+      - run: cd apps/ops-ui && pnpm install --frozen-lockfile
+      - run: cd apps/ops-ui && pnpm exec playwright install --with-deps chromium
+      - run: make c6-gate
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy --strict contracts runtime harness adapters judge envs

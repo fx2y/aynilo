@@ -15,6 +15,7 @@ from pathlib import Path
 
 MAKEFILE = Path(__file__).parent.parent.parent / "Makefile"
 GATE = Path(__file__).parent.parent.parent / "tools" / "metric_gate.py"
+OPS_UI_LIVE_ENV = Path(__file__).parent.parent.parent / "apps" / "ops-ui" / ".env.live.example"
 
 
 class TestMakefileTargetsDefined:
@@ -37,6 +38,27 @@ class TestMakefileTargetsDefined:
     def test_c7_gate_target_exists(self) -> None:
         content = MAKEFILE.read_text()
         assert "c7-gate:" in content, "Makefile must define 'c7-gate' target"
+
+    def test_c6_gate_target_exists(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "c6-gate:" in content, "Makefile must define 'c6-gate' target"
+
+    def test_c6_gate_runs_e2e_by_default(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "pnpm test:e2e" in content
+        assert 'if [ "$(E2E)" = "1" ]' not in content
+
+    def test_c6_live_gate_target_exists(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "c6-live-gate:" in content, "Makefile must define 'c6-live-gate' target"
+
+    def test_c6_live_gate_reuses_static_gate_and_wrapper(self) -> None:
+        content = MAKEFILE.read_text()
+        assert "$(MAKE) c6-gate" in content
+        assert "bash tools/c6_live_gate.sh" in content
+
+    def test_ops_ui_live_env_template_exists(self) -> None:
+        assert OPS_UI_LIVE_ENV.exists()
 
     def test_c7_gate_reuses_gate_local_path(self) -> None:
         content = MAKEFILE.read_text()

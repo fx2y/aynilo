@@ -100,6 +100,33 @@ class TestTutorialGuard:
         assert "missing live env vars" in r.stdout
         assert summary.exists()
 
+    def test_require_live_fails_without_c6_live_env(self, tmp_path: Path) -> None:
+        db_copy = tmp_path / "tutorial.sqlite"
+        _copy_db(DB, db_copy)
+        with sqlite3.connect(str(db_copy)) as conn:
+            conn.execute(
+                "update recipe set body=? where id='R90.6'",
+                (': "${C6_LIVE_RUNS_API:?}"; echo live',),
+            )
+
+        summary = tmp_path / "summary.json"
+        r = _run(
+            [
+                "--db",
+                str(db_copy),
+                "--execute",
+                "--require-live",
+                "--only-id",
+                "R90.6",
+                "--summary",
+                str(summary),
+            ],
+            cwd=Path(__file__).parent.parent.parent,
+        )
+        assert r.returncode == 1
+        assert "C6_LIVE_RUNS_API" in r.stdout
+        assert summary.exists()
+
     def test_fails_hardcoded_flywheel_date(self, tmp_path: Path) -> None:
         """C7.W8.T3: tutorial_guard rejects hardcoded flywheel_daily dates."""
         db_copy = tmp_path / "tutorial.sqlite"
