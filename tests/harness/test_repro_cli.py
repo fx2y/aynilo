@@ -242,3 +242,203 @@ class TestReproCLIExpanded:
             ],
         )
         assert r.returncode == 0
+
+
+# ── C7.W6.T6: Repro determinism + pin verify tests ────────────────────────────
+
+
+class TestReproProvenanceAndDeterminism:
+    """Same shard+ex_id => identical output across N runs (C7.W6.T6)."""
+
+    def test_same_shard_same_output_twice(self, tmp_path: Path) -> None:
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        common = ["--trace", digest, "--ex", "ex/001", "--store", str(tmp_path / "store")]
+        r1 = _run("repro", common)
+        r2 = _run("repro", common)
+        assert r1.returncode == r2.returncode == 0
+        assert json.loads(r1.stdout) == json.loads(r2.stdout)
+
+    def test_repeated_repro_same_episode_id(self, tmp_path: Path) -> None:
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        common = ["--trace", digest, "--ex", "ex/002", "--store", str(tmp_path / "store")]
+        out1 = json.loads(_run("repro", common).stdout)
+        out2 = json.loads(_run("repro", common).stdout)
+        assert out1.get("episode_id") == out2.get("episode_id")
+
+    def test_transcript_flag_no_crash(self, tmp_path: Path) -> None:
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--transcript",
+            ],
+        )
+        assert r.returncode == 0
+        assert "transcript" in r.stdout
+
+    def test_transcript_contains_shard_digest(self, tmp_path: Path) -> None:
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--transcript",
+            ],
+        )
+        assert r.returncode == 0
+        assert digest in r.stdout
+
+    def test_verify_shard_integrity_pass(self, tmp_path: Path) -> None:
+        """verify_shard returns True for intact shard (C7.W6.T2)."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        assert store.verify_shard(digest) is True
+
+    def test_verify_shard_missing_returns_false(self, tmp_path: Path) -> None:
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        assert store.verify_shard("a" * 64) is False
+
+    def test_verify_shard_corrupt_raises_digest_mismatch(self, tmp_path: Path) -> None:
+        import pytest
+
+        from envs.rollout_store import DigestMismatchError, RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        # Corrupt the shard file directly
+        store_root = tmp_path / "store"
+        shard_path = store_root / digest[:2] / digest
+        shard_path.write_bytes(b"corrupted content")
+        with pytest.raises(DigestMismatchError):
+            store.verify_shard(digest)
+
+    def test_pull_artifacts_verifies_present_blobs(self, tmp_path: Path) -> None:
+        """--pull-artifacts exits 0 and shows [verified] when artifacts present and valid."""
+        import hashlib
+
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        blob = b"test artifact content"
+        blob_digest = hashlib.sha256(blob).hexdigest()
+        store._store.put(blob)
+        episode_with_artifact = {
+            "episode_id": "ep_art",
+            "ex_id": "ex/art",
+            "steps": [],
+            "final_reward": 1.0,
+            "artifacts": {"output.txt": blob_digest},
+        }
+        digest = store.write_shard([episode_with_artifact])
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/art",
+                "--store",
+                str(tmp_path / "store"),
+                "--pull-artifacts",
+            ],
+        )
+        assert r.returncode == 0
+        assert "[verified]" in r.stdout
+
+    def test_pull_artifacts_missing_blob_fails_closed(self, tmp_path: Path) -> None:
+        """--pull-artifacts exits 3 when artifact digest not in store (fail-closed)."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        episode_missing = {
+            "episode_id": "ep_miss",
+            "ex_id": "ex/miss",
+            "steps": [],
+            "final_reward": 0.0,
+            "artifacts": {"missing.txt": "a" * 64},
+        }
+        digest = store.write_shard([episode_missing])
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/miss",
+                "--store",
+                str(tmp_path / "store"),
+                "--pull-artifacts",
+            ],
+        )
+        assert r.returncode == 3
+        assert "missing" in r.stderr.lower()
+
+    def test_reconstruct_flag_no_crash_without_image(self, tmp_path: Path) -> None:
+        """--reconstruct with episode lacking image exits gracefully (rc in 0,1,2)."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--reconstruct",
+            ],
+        )
+        assert r.returncode in (0, 1, 2)
+
+    def test_backend_modal_reconstruct_skips_cleanly(self, tmp_path: Path) -> None:
+        """--backend modal --reconstruct skips cleanly when modal not installed (rc in 0,2)."""
+        from envs.rollout_store import RolloutStore
+
+        store = RolloutStore(tmp_path / "store")
+        digest = store.write_shard(_EPISODES)
+        r = _run(
+            "repro",
+            [
+                "--trace",
+                digest,
+                "--ex",
+                "ex/001",
+                "--store",
+                str(tmp_path / "store"),
+                "--backend",
+                "modal",
+                "--reconstruct",
+            ],
+        )
+        # 2 = modal unavailable (skip), 0 = success; never crash
+        assert r.returncode in (0, 2)

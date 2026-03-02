@@ -144,3 +144,58 @@ class TestRlSplitScript:
         r = _run(_RL_SPLIT, ["--dry-run", "--override", str(missing)])
         assert r.returncode == 1
         assert "override not found" in r.stderr
+
+
+# ── C7.W7.T5 + T6: export manifest integration in rl_run.sh ──────────────────
+
+
+class TestRlRunExportManifest:
+    def test_export_manifest_flag_accepted(self, tmp_path: Path) -> None:
+        """--export-manifest accepted without error when manifest exists."""
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text('{"shards": [], "format": "jsonl", "version": "1"}')
+        r = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        assert r.returncode == 0
+
+    def test_export_manifest_emits_export_manifest_line(self, tmp_path: Path) -> None:
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text('{"shards": [], "format": "jsonl", "version": "1"}')
+        r = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        assert r.returncode == 0
+        assert "export_manifest=" in r.stdout
+
+    def test_export_manifest_emits_export_digest(self, tmp_path: Path) -> None:
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text('{"shards": [], "format": "jsonl", "version": "1"}')
+        r = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        assert "export_digest=" in r.stdout
+
+    def test_export_manifest_emits_shard_count(self, tmp_path: Path) -> None:
+        import json
+
+        manifest = tmp_path / "manifest.json"
+        shards = ["a" * 64, "b" * 64]
+        manifest.write_text(json.dumps({"shards": shards}))
+        r = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        assert "export_shards=2" in r.stdout
+
+    def test_export_manifest_emits_env_id_when_present(self, tmp_path: Path) -> None:
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text('{"shards": [], "env_id": "primeintellect/aynilo-bridge"}')
+        r = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        assert "export_env_id=primeintellect/aynilo-bridge" in r.stdout
+
+    def test_missing_export_manifest_fails(self, tmp_path: Path) -> None:
+        r = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(tmp_path / "nope.json")])
+        assert r.returncode == 1
+        assert "not found" in r.stderr
+
+    def test_export_digest_deterministic(self, tmp_path: Path) -> None:
+        """Same manifest => same export_digest (C7.W7.T6 audit stability)."""
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text('{"shards": [], "format": "jsonl", "version": "1"}')
+        r1 = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        r2 = _run(_RL_RUN, ["--dry-run", "--export-manifest", str(manifest)])
+        d1 = next(ln for ln in r1.stdout.splitlines() if ln.startswith("export_digest="))
+        d2 = next(ln for ln in r2.stdout.splitlines() if ln.startswith("export_digest="))
+        assert d1 == d2

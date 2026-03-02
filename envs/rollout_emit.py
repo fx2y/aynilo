@@ -1,4 +1,4 @@
-"""Episode emitter: normalize_harbor_run rows → RolloutEpisode JSONL (C4.W3.T2).
+"""Episode emitter: normalize_harbor_run rows → RolloutEpisode JSONL (C4.W3.T2, C7.W7.T1).
 
 Reuses trace_row_from_event / attach_verdict from harness.normalize.
 Append-only JSONL: each line is a RolloutEpisode JSON object.
@@ -6,6 +6,7 @@ episode_id = sha256[:16] of episode JSON (content-addressed).
 Deterministic: same rows → same episode_id.
 Episode-level counters aggregated at emission boundary (C5.W2.T1):
   tokens_in, tokens_out, latency_s, judge_calls — all default 0; source tag = "step_sum".
+episode_to_trajectory: maps RolloutEpisode to verifiers format {prompt,completion,reward,metadata}.
 """
 
 from __future__ import annotations
@@ -141,6 +142,66 @@ def emit_episode(
 def episode_to_jsonl_line(episode: RolloutEpisode) -> str:
     """Serialize one episode to a single JSONL line (canonical JSON)."""
     return json.dumps(episode.model_dump(mode="json"), sort_keys=True)
+
+
+def episode_to_trajectory(episode: RolloutEpisode | dict[str, Any]) -> dict[str, Any]:
+    """Map RolloutEpisode to verifiers trajectory record (C7.W7.T1).
+
+    Field mapping (sentinel defaults explicit):
+      prompt      <- first step obs.prompt or ex_id (str; never None)
+      completion  <- concatenated step act serializations (str)
+      reward      <- final_reward (float; 0.0 sentinel for unknown)
+      metadata    <- {episode_id, ex_id, done_reason, step_count, info fields}
+
+    Deterministic: same episode => same trajectory bytes (sorted keys).
+    Roundtrip: trajectory metadata includes episode_id for reverse lookup.
+    """
+    if isinstance(episode, RolloutEpisode):
+        ep: dict[str, Any] = episode.model_dump(mode="json")
+    else:
+        ep = dict(episode)
+
+    steps: list[dict[str, Any]] = ep.get("steps") or []
+    info: dict[str, Any] = ep.get("info") or {}
+
+    # prompt: first step observation prompt or fallback to ex_id
+    prompt = ""
+    if steps:
+        first_obs = steps[0].get("obs") or {}
+        prompt = str(first_obs.get("prompt") or ep.get("ex_id") or "")
+    if not prompt:
+        prompt = str(ep.get("ex_id") or "")
+
+    # completion: join step act payloads as canonical JSON lines
+    completion_parts: list[str] = []
+    for step in steps:
+        act = step.get("act") or {}
+        if act:
+            completion_parts.append(json.dumps(act, sort_keys=True))
+    completion = "\n".join(completion_parts)
+
+    # reward: final_reward; 0.0 sentinel if absent
+    reward = float(ep.get("final_reward") or 0.0)
+
+    # metadata: stable provenance fields for RL consumer
+    metadata: dict[str, Any] = {
+        "episode_id": ep.get("episode_id", ""),
+        "ex_id": ep.get("ex_id", ""),
+        "done_reason": ep.get("done_reason"),
+        "step_count": len(steps),
+        "parent_episode_id": ep.get("parent_episode_id", ""),
+    }
+    # Propagate counters from info (tokens/latency/judge_calls)
+    for key in ("tokens_in", "tokens_out", "latency_s", "judge_calls", "cfg_sha"):
+        if key in info:
+            metadata[key] = info[key]
+
+    return {
+        "prompt": prompt,
+        "completion": completion,
+        "reward": reward,
+        "metadata": metadata,
+    }
 
 
 def attach_verdict_to_row(row: dict[str, Any], verdict: dict[str, Any]) -> dict[str, Any]:

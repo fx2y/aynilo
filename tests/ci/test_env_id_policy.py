@@ -73,3 +73,69 @@ class TestValidateRlConfig:
     def test_non_prod_path_allowed(self) -> None:
         cfg = {"orchestrator": {"env": {"id": "./local_env"}}}
         validate_rl_config(cfg, prod=False)  # no raise
+
+
+# ── C7.W7.T4: validate_export_config tests ────────────────────────────────────
+
+
+class TestValidateExportConfig:
+    def test_valid_export_env_id_passes(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {"export": {"env_id": "primeintellect/aynilo-bridge"}}
+        validate_export_config(cfg)  # no raise
+
+    def test_valid_adapter_env_id_passes(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {"adapter": {"env_id": "org.name/verifiers-env"}}
+        validate_export_config(cfg)  # no raise
+
+    def test_path_export_env_id_rejected(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {"export": {"env_id": "/local/env"}}
+        with pytest.raises(ValueError, match="path"):
+            validate_export_config(cfg)
+
+    def test_path_adapter_env_id_rejected(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {"adapter": {"env_id": "./local_env"}}
+        with pytest.raises(ValueError, match="path"):
+            validate_export_config(cfg)
+
+    def test_missing_env_id_in_prod_raises(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg: dict = {}
+        with pytest.raises(ValueError, match="env_id"):
+            validate_export_config(cfg, prod=True)
+
+    def test_non_prod_allows_path(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {"export": {"env_id": "./local_env"}}
+        validate_export_config(cfg, prod=False)  # no raise
+
+    def test_non_prod_allows_missing_env_id(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg: dict = {}
+        validate_export_config(cfg, prod=False)  # no raise
+
+    def test_both_env_ids_validated(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {
+            "export": {"env_id": "primeintellect/x"},
+            "adapter": {"env_id": "primeintellect/y"},
+        }
+        validate_export_config(cfg)  # no raise
+
+    def test_invalid_bare_name_rejected(self) -> None:
+        from experiments.config_validate import validate_export_config
+
+        cfg = {"export": {"env_id": "bare_name"}}
+        with pytest.raises(ValueError):
+            validate_export_config(cfg)

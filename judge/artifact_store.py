@@ -40,6 +40,14 @@ class ArtifactStore:
         """Retrieve blob by digest; raises FileNotFoundError if missing."""
         return self._path(digest).read_bytes()
 
+    def verify(self, digest: str) -> bool:
+        """True iff stored bytes hash matches digest (integrity check). False on mismatch or missing."""
+        try:
+            actual = _sha256_hex(self._path(digest).read_bytes())
+        except FileNotFoundError:
+            return False
+        return actual == digest
+
     def contains(self, digest: str) -> bool:
         """Return True iff artifact with this digest is stored."""
         return self._path(digest).exists()

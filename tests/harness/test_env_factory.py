@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -148,3 +149,65 @@ class TestEnvironmentPublicABI:
         allowed = {"Environment", "ExampleRecord", "DatasetSource", "ToolExecutor", "RolloutSink"}
         unexpected = constructors - allowed
         assert not unexpected, f"Unexpected public types: {unexpected}"
+
+
+# ── C7.W7.T3: JsonlSink registration ─────────────────────────────────────────
+
+
+class TestJsonlSinkRegistration:
+    def test_jsonl_sink_registered(self, tmp_path: Path) -> None:
+        """importing envs.sinks registers jsonl sink in factory (C7.W7.T3)."""
+        import envs.sinks  # noqa: F401  trigger registration
+        from envs.abi import get_rollout_sink
+
+        sink = get_rollout_sink("jsonl", path=str(tmp_path / "out.jsonl"))
+        assert sink is not None
+
+    def test_jsonl_sink_name(self, tmp_path: Path) -> None:
+        import envs.sinks  # noqa: F401
+        from envs.abi import get_rollout_sink
+
+        sink = get_rollout_sink("jsonl", path=str(tmp_path / "out.jsonl"))
+        assert sink.name == "jsonl"
+
+    def test_jsonl_sink_is_rollout_sink(self, tmp_path: Path) -> None:
+        import envs.sinks  # noqa: F401
+        from envs.abi import RolloutSink, get_rollout_sink
+
+        sink = get_rollout_sink("jsonl", path=str(tmp_path / "out.jsonl"))
+        assert isinstance(sink, RolloutSink)
+
+    def test_jsonl_sink_emit_writes_line(self, tmp_path: Path) -> None:
+        import asyncio
+        import json
+
+        import envs.sinks  # noqa: F401
+        from envs.abi import get_rollout_sink
+
+        out = tmp_path / "out.jsonl"
+        sink = get_rollout_sink("jsonl", path=str(out))
+
+        async def _run() -> None:
+            await sink.emit({"episode_id": "ep1", "ex_id": "x", "steps": [], "final_reward": 1.0})
+            await sink.flush()
+
+        asyncio.run(_run())
+        assert out.exists()
+        lines = [ln for ln in out.read_text().splitlines() if ln.strip()]
+        assert len(lines) == 1
+        record = json.loads(lines[0])
+        assert record["ex_id"] == "x"
+
+    def test_jsonl_sink_load_environment_integration(self, tmp_path: Path) -> None:
+        """load_environment resolves jsonl sink via prefixed kwargs path (C7.W7.T3)."""
+        import envs.sinks  # noqa: F401
+        from envs.abi import RolloutSink
+        from envs.factory import load_environment
+
+        env = load_environment(
+            dataset_source=_StubDS.name,
+            tool_executor=_StubTE.name,
+            rollout_sink="jsonl",
+            rs_path=str(tmp_path / "sink.jsonl"),
+        )
+        assert isinstance(env.rollout_sink, RolloutSink)

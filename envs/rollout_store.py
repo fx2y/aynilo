@@ -1,8 +1,9 @@
-"""RolloutStore: CAS shard store for rollout episodes (C4.W4.T1, C4.W4.T2).
+"""RolloutStore: CAS shard store for rollout episodes (C4.W4.T1, C4.W4.T2, C7.W6.T2).
 
 Frozen format: jsonl only. Parquet and any other format rejected at I/O boundary.
 write_shard(episodes) -> sha256 digest. manifest includes format+version fields.
 Roundtrip: get(sha) returns exact input bytes.
+Integrity: verify_shard(digest) checks stored bytes hash before replay (fail-closed).
 """
 
 from __future__ import annotations
@@ -21,6 +22,10 @@ _UNSUPPORTED: frozenset[str] = frozenset({".parquet", ".parq", ".arrow"})
 
 class UnsupportedFormatError(ValueError):
     """Raised when a shard path uses a format other than jsonl."""
+
+
+class DigestMismatchError(ValueError):
+    """Raised when stored blob bytes do not match the expected digest (C7.W6.T2)."""
 
 
 def assert_supported_format(path: Path) -> None:
@@ -65,6 +70,32 @@ class RolloutStore:
         """Retrieve shard bytes by digest; deserialize JSONL; raises FileNotFoundError if missing."""
         raw = self._store.get(digest)
         return [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+
+    def verify_shard(self, digest: str) -> bool:
+        """Verify stored shard integrity: True iff sha256(bytes)==digest (C7.W6.T2).
+
+        Raises DigestMismatchError on hash mismatch; returns False if shard absent.
+        """
+        if not self._store.contains(digest):
+            return False
+        ok = self._store.verify(digest)
+        if not ok:
+            raise DigestMismatchError(
+                f"Shard digest mismatch: stored bytes do not hash to {digest}"
+            )
+        return True
+
+    def verify_blob(self, digest: str) -> bool:
+        """Verify arbitrary stored blob integrity (episode artifacts).
+
+        Returns False if absent; raises DigestMismatchError on hash mismatch.
+        """
+        if not self._store.contains(digest):
+            return False
+        ok = self._store.verify(digest)
+        if not ok:
+            raise DigestMismatchError(f"Blob digest mismatch: {digest}")
+        return True
 
     def contains_shard(self, digest: str) -> bool:
         """True iff shard with this digest is stored."""
