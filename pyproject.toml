@@ -2,7 +2,7 @@
 name = "aynilo"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pydantic>=2", "anyio>=4", "blake3>=1", "PyYAML>=6"]
+dependencies = ["pydantic>=2", "anyio>=4.14.2", "blake3>=1", "PyYAML>=6"]
 
 [build-system]
 requires = ["hatchling"]
