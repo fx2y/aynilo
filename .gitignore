@@ -48,7 +48,6 @@ temp/
 # Local runtime and test artifacts
 /runs/
 /artifacts/
-/jobs/
 /tasks/
 /models/
 .cache/

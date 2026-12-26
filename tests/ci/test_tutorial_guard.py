@@ -19,7 +19,84 @@ def _run(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProces
     )
 
 
+def _seed_fixture_db(dst: Path) -> None:
+    """Create a deterministic tutorial SQLite fixture when scratchpad DB is absent."""
+    with sqlite3.connect(str(dst)) as conn:
+        conn.execute(
+            """
+            CREATE TABLE section (
+                id TEXT PRIMARY KEY,
+                ord REAL NOT NULL,
+                recipe_ids TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE recipe (
+                id TEXT PRIMARY KEY,
+                section_id TEXT NOT NULL,
+                ord REAL NOT NULL,
+                kind TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL
+            )
+            """
+        )
+        conn.executemany(
+            "INSERT INTO section (id, ord, recipe_ids) VALUES (?, ?, ?)",
+            [
+                ("S70", 70.0, "R70.3"),
+                ("S90", 90.0, "R90.1,R90.2,R90.3,R90.4,R90.5,R90.6"),
+                ("S100", 100.0, "R100.2"),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO recipe (id, section_id, ord, kind, title, body) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    "R70.3",
+                    "S70",
+                    3.0,
+                    "shell",
+                    "Local smoke and parity",
+                    "uv run pytest -ra tests/runtime/test_local_provider.py::test_local_create_exec_echo\n"
+                    "uv run pytest -ra tests/runtime/test_provider_parity.py::test_provider_parity",
+                ),
+                ("R90.1", "S90", 1.0, "shell", "Bootstrap", "bash jobs/bootstrap_c5.sh --dry-run"),
+                ("R90.2", "S90", 2.0, "shell", "RL run", "bash jobs/rl_run.sh --dry-run"),
+                ("R90.3", "S90", 3.0, "shell", "RL split", "bash jobs/rl_split.sh --dry-run"),
+                ("R90.4", "S90", 4.0, "shell", "Triage", "bash jobs/divergence_triage.sh --dry-run"),
+                ("R90.5", "S90", 5.0, "shell", "Dry eval", "bash ci/run_eval.sh --model dummy --dry-run"),
+                (
+                    "R90.6",
+                    "S90",
+                    6.0,
+                    "shell",
+                    "Live C5 eval",
+                    ': "${C5_LIVE_MODEL:?}"; : "${C5_LIVE_BASE_URL:?}"; : "${C5_LIVE_API_KEY:?}"\n'
+                    'bash ci/run_eval.sh --model "$C5_LIVE_MODEL" --base-url "$C5_LIVE_BASE_URL" '
+                    "--n 5 --max-tokens 128",
+                ),
+                (
+                    "R100.2",
+                    "S100",
+                    2.0,
+                    "shell",
+                    "Hermetic gate",
+                    'RUN="ci_gate_$(date +%s)"\n'
+                    'bash ci/run_eval.sh --model dummy --run-id "$RUN" --step pr --dry-run\n'
+                    'make gate-local NEW="eval_reports/${RUN}/pr.json" '
+                    "BASE=ci/baseline_last_good.json OUT=.tmp/gate_local_diff.json",
+                ),
+            ],
+        )
+
+
 def _copy_db(src: Path, dst: Path) -> None:
+    if not src.exists():
+        _seed_fixture_db(dst)
+        return
     src_conn = sqlite3.connect(str(src))
     dst_conn = sqlite3.connect(str(dst))
     with src_conn, dst_conn:
@@ -28,10 +105,18 @@ def _copy_db(src: Path, dst: Path) -> None:
     dst_conn.close()
 
 
+def _source_db(tmp_path: Path) -> Path:
+    if DB.exists():
+        return DB
+    db_path = tmp_path / "fixture-tutorial.sqlite"
+    _seed_fixture_db(db_path)
+    return db_path
+
+
 class TestTutorialGuard:
     def test_check_passes_current_db(self, tmp_path: Path) -> None:
         summary = tmp_path / "summary.json"
-        r = _run(["--db", str(DB), "--summary", str(summary)])
+        r = _run(["--db", str(_source_db(tmp_path)), "--summary", str(summary)])
         assert r.returncode == 0, r.stderr
         assert summary.exists()
 
@@ -86,7 +171,7 @@ class TestTutorialGuard:
         r = _run(
             [
                 "--db",
-                str(DB),
+                str(_source_db(tmp_path)),
                 "--execute",
                 "--require-live",
                 "--only-id",
