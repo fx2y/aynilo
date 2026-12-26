@@ -52,7 +52,8 @@ def _seed_fixture_db(dst: Path) -> None:
             ],
         )
         conn.executemany(
-            "INSERT INTO recipe (id, section_id, ord, kind, title, body) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO recipe (id, section_id, ord, kind, title, body) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
             [
                 (
                     "R70.3",
@@ -60,22 +61,47 @@ def _seed_fixture_db(dst: Path) -> None:
                     3.0,
                     "shell",
                     "Local smoke and parity",
-                    "uv run pytest -ra tests/runtime/test_local_provider.py::test_local_create_exec_echo\n"
-                    "uv run pytest -ra tests/runtime/test_provider_parity.py::test_provider_parity",
+                    "uv run pytest -ra tests/runtime/test_local_provider.py"
+                    "::test_local_create_exec_echo\n"
+                    "uv run pytest -ra tests/runtime/test_provider_parity.py"
+                    "::test_provider_parity",
                 ),
-                ("R90.1", "S90", 1.0, "shell", "Bootstrap", "bash jobs/bootstrap_c5.sh --dry-run"),
+                (
+                    "R90.1",
+                    "S90",
+                    1.0,
+                    "shell",
+                    "Bootstrap",
+                    "bash jobs/bootstrap_c5.sh --dry-run",
+                ),
                 ("R90.2", "S90", 2.0, "shell", "RL run", "bash jobs/rl_run.sh --dry-run"),
                 ("R90.3", "S90", 3.0, "shell", "RL split", "bash jobs/rl_split.sh --dry-run"),
-                ("R90.4", "S90", 4.0, "shell", "Triage", "bash jobs/divergence_triage.sh --dry-run"),
-                ("R90.5", "S90", 5.0, "shell", "Dry eval", "bash ci/run_eval.sh --model dummy --dry-run"),
+                (
+                    "R90.4",
+                    "S90",
+                    4.0,
+                    "shell",
+                    "Triage",
+                    "bash jobs/divergence_triage.sh --dry-run",
+                ),
+                (
+                    "R90.5",
+                    "S90",
+                    5.0,
+                    "shell",
+                    "Dry eval",
+                    "bash ci/run_eval.sh --model dummy --dry-run",
+                ),
                 (
                     "R90.6",
                     "S90",
                     6.0,
                     "shell",
                     "Live C5 eval",
-                    ': "${C5_LIVE_MODEL:?}"; : "${C5_LIVE_BASE_URL:?}"; : "${C5_LIVE_API_KEY:?}"\n'
-                    'bash ci/run_eval.sh --model "$C5_LIVE_MODEL" --base-url "$C5_LIVE_BASE_URL" '
+                    ': "${C5_LIVE_MODEL:?}"; : "${C5_LIVE_BASE_URL:?}"; '
+                    ': "${C5_LIVE_API_KEY:?}"\n'
+                    'bash ci/run_eval.sh --model "$C5_LIVE_MODEL" '
+                    '--base-url "$C5_LIVE_BASE_URL" '
                     "--n 5 --max-tokens 128",
                 ),
                 (
