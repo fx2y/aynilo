@@ -21,6 +21,34 @@ def _run(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProces
 
 def _seed_fixture_db(dst: Path) -> None:
     """Create a deterministic tutorial SQLite fixture when scratchpad DB is absent."""
+    r70_3 = (
+        "uv run pytest -ra tests/runtime/test_local_provider.py::test_local_create_exec_echo\n"
+        "uv run pytest -ra tests/runtime/test_provider_parity.py::test_provider_parity"
+    )
+    r90_6 = (
+        ': "${C5_LIVE_MODEL:?}"; : "${C5_LIVE_BASE_URL:?}"; : "${C5_LIVE_API_KEY:?}"\n'
+        'bash ci/run_eval.sh --model "$C5_LIVE_MODEL" --base-url "$C5_LIVE_BASE_URL" '
+        "--n 5 --max-tokens 128"
+    )
+    r100_2 = (
+        'RUN="ci_gate_$(date +%s)"\n'
+        'bash ci/run_eval.sh --model dummy --run-id "$RUN" --step pr --dry-run\n'
+        'make gate-local NEW="eval_reports/${RUN}/pr.json" '
+        "BASE=ci/baseline_last_good.json OUT=.tmp/gate_local_diff.json"
+    )
+    insert_recipe = (
+        "INSERT INTO recipe (id, section_id, ord, kind, title, body) VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    recipes = [
+        ("R70.3", "S70", 3.0, "shell", "Local smoke and parity", r70_3),
+        ("R90.1", "S90", 1.0, "shell", "Bootstrap", "bash jobs/bootstrap_c5.sh --dry-run"),
+        ("R90.2", "S90", 2.0, "shell", "RL run", "bash jobs/rl_run.sh --dry-run"),
+        ("R90.3", "S90", 3.0, "shell", "RL split", "bash jobs/rl_split.sh --dry-run"),
+        ("R90.4", "S90", 4.0, "shell", "Triage", "bash jobs/divergence_triage.sh --dry-run"),
+        ("R90.5", "S90", 5.0, "shell", "Dry eval", "bash ci/run_eval.sh --model dummy --dry-run"),
+        ("R90.6", "S90", 6.0, "shell", "Live C5 eval", r90_6),
+        ("R100.2", "S100", 2.0, "shell", "Hermetic gate", r100_2),
+    ]
     with sqlite3.connect(str(dst)) as conn:
         conn.execute(
             """
@@ -51,72 +79,7 @@ def _seed_fixture_db(dst: Path) -> None:
                 ("S100", 100.0, "R100.2"),
             ],
         )
-        conn.executemany(
-            "INSERT INTO recipe (id, section_id, ord, kind, title, body) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    "R70.3",
-                    "S70",
-                    3.0,
-                    "shell",
-                    "Local smoke and parity",
-                    "uv run pytest -ra tests/runtime/test_local_provider.py"
-                    "::test_local_create_exec_echo\n"
-                    "uv run pytest -ra tests/runtime/test_provider_parity.py"
-                    "::test_provider_parity",
-                ),
-                (
-                    "R90.1",
-                    "S90",
-                    1.0,
-                    "shell",
-                    "Bootstrap",
-                    "bash jobs/bootstrap_c5.sh --dry-run",
-                ),
-                ("R90.2", "S90", 2.0, "shell", "RL run", "bash jobs/rl_run.sh --dry-run"),
-                ("R90.3", "S90", 3.0, "shell", "RL split", "bash jobs/rl_split.sh --dry-run"),
-                (
-                    "R90.4",
-                    "S90",
-                    4.0,
-                    "shell",
-                    "Triage",
-                    "bash jobs/divergence_triage.sh --dry-run",
-                ),
-                (
-                    "R90.5",
-                    "S90",
-                    5.0,
-                    "shell",
-                    "Dry eval",
-                    "bash ci/run_eval.sh --model dummy --dry-run",
-                ),
-                (
-                    "R90.6",
-                    "S90",
-                    6.0,
-                    "shell",
-                    "Live C5 eval",
-                    ': "${C5_LIVE_MODEL:?}"; : "${C5_LIVE_BASE_URL:?}"; '
-                    ': "${C5_LIVE_API_KEY:?}"\n'
-                    'bash ci/run_eval.sh --model "$C5_LIVE_MODEL" '
-                    '--base-url "$C5_LIVE_BASE_URL" '
-                    "--n 5 --max-tokens 128",
-                ),
-                (
-                    "R100.2",
-                    "S100",
-                    2.0,
-                    "shell",
-                    "Hermetic gate",
-                    'RUN="ci_gate_$(date +%s)"\n'
-                    'bash ci/run_eval.sh --model dummy --run-id "$RUN" --step pr --dry-run\n'
-                    'make gate-local NEW="eval_reports/${RUN}/pr.json" '
-                    "BASE=ci/baseline_last_good.json OUT=.tmp/gate_local_diff.json",
-                ),
-            ],
-        )
+        conn.executemany(insert_recipe, recipes)
 
 
 def _copy_db(src: Path, dst: Path) -> None:
