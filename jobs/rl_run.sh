@@ -60,8 +60,9 @@ shards = data.get("shards", [])
 print(f"export_manifest={p}")
 print(f"export_digest={digest}")
 print(f"export_shards={len(shards)}")
-if data.get("env_id"):
-    print(f"export_env_id={data[\"env_id\"]}")
+env_id = data.get("env_id")
+if env_id:
+    print(f"export_env_id={env_id}")
 ' "$EXPORT_MANIFEST"
 fi
 
